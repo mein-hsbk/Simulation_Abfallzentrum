@@ -32,7 +32,7 @@ const SYMPTOM = {
   G4: 'In der Leitwarte steht „V1 Störung“ an. Die Reserve V2 hat automatisch übernommen und hält den Unterdruck. V1 soll wieder verfügbar gemacht werden.',
 };
 const LOESUNG = {
-  riemen_defekt: 'Keilriemen verschlissen: Die Gebläsewelle dreht ≈ 25 % langsamer als erwartet (Handtachometer: Soll ≈ 3.300 1/min bei 55 Hz), Quietschen, Riemen verglast und eingerissen. Nachspannen hilft nicht. Reserve übernehmen, V1 freischalten, satzgleichen, elektrisch leitfähigen Riemensatz 3 × SPZ 1250 (ISO 1813) bestellen.',
+  riemen_defekt: 'Keilriemen verschlissen: Die Gebläsewelle dreht ≈ 25 % langsamer als erwartet (Handtachometer bei 55 Hz: Soll 2.915 × 55/50 × 1,235 ≈ 3.960 1/min, gemessen ≈ 2.900 1/min), Quietschen, Riemen verglast und eingerissen. Nachspannen hilft nicht. Reserve übernehmen, V1 freischalten, satzgleichen, elektrisch leitfähigen Riemensatz 3 × SPZ 1250 (ISO 1813) bestellen.',
   spalt: 'Innerer Verschleiß (Drehkolbenspiel zu groß): Drehzahl der Gebläsewelle stimmt, trotzdem zu wenig Gas; innerer Rückstrom erhöht die Druckgastemperatur um ≈ 25 K. Reserve übernehmen, Austausch-Gebläsestufe DKG 300 Ex (ATEX II 2G innen/außen) mit Serien-Nr. bestellen.',
   saugklappe: 'Saugklappe HV 811 nach Wartung nur 9 % offen: PI 811 zeigt einen deutlich höheren Unterdruck als PI 801 (großer Druckverlust an der Klappe), Druckgastemperatur steigt. Vor Ort: Saugklappe ganz öffnen.',
   kondensat: 'Kondensatabscheider K1 voll, Siphon verstopft: Schauglas über MAX, gurgelndes Geräusch, hoher Druckverlust zwischen PI 801 und PI 811. Vor Ort: Siphon spülen (nicht unter Unterdruck ablassen – Luftansaugung!).',

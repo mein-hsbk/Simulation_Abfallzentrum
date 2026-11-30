@@ -22,7 +22,7 @@ export const RIEMEN = '3 × SPZ 1250 Lw, elektrisch leitfähig nach ISO 1813 (sa
 export const EXZONEN = [
   'Zone 2: gesamter Verdichterraum',
   'Zone 1: 1 m um Verdichter, Kondensatabscheider, Flammendurchschlagsicherung, Flansche und Armaturen',
-  'Zone 0: Innenraum gasführender Teile bei Lufteinbruch',
+  'Zone 1: Innenraum gasführender Teile (im Normalbetrieb Gas über der OEG; Lufteinbruch nur gelegentlich – O₂-Überwachung, Abschaltung bei 6 Vol-%)',
   'Explosionsgruppe IIA (Methan) · Temperaturklasse mind. T3 (wegen H₂S, Zündtemperatur ≈ 270 °C)',
   'Betriebsmittel in Zone 1: Gerätekategorie 2G (Gb)',
 ];
