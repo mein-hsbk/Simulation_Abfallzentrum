@@ -76,7 +76,7 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
     },
     detail: (ctx, W, Hc) => {
       ctx.fillStyle = '#1e272e'; ctx.fillRect(0, 0, W, Hc); ctx.fillStyle = '#ffeaa7'; ctx.font = `bold ${W * 0.04}px Arial`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.fillText('Explosionsschutzdokument – Auszug Verdichterraum', W * 0.04, Hc * 0.05);
+      ctx.fillText('Explosionsschutzdokument – Auszug Verdichterraum', W * 0.04, Hc * 0.05, W * 0.92);
       ctx.fillStyle = '#dfe6e9'; ctx.font = `${W * 0.031}px Arial`;
       const z = []; for (const t of EXZONEN) { const w = t.split(' '); let l = ''; for (const x of w) { if ((l + ' ' + x).length > 58) { z.push(l); l = x; } else l = l ? l + ' ' + x : x; } z.push(l); z.push(''); }
       z.forEach((t, k) => ctx.fillText(t, W * 0.05, Hc * (0.16 + k * 0.06)));
