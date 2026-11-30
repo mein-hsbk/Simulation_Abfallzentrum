@@ -27,7 +27,15 @@ Gefälle prüfen, abhören, provisorisch unterbauen), Fackel- und BHKW-Bedienfel
 ## Orientierung, Gasbrunnen, Querschnitt
 
 - Aufstellungsplan am Eingang innen (Button „🗺 Aufstellungsplan“): Grundriss mit nummerierten Armaturen/Messstellen und eigenem Standort; im Prüfungsmodus ausgeblendet.
-- Persönliches Gaswarngerät: Ladestation neben der Tür oder Button „📟 Gaswarngerät“; Anzeige (CH₄ % UEG, O₂, H₂S, CO) oben rechts.
+- Persönliches Gaswarngerät: Ladestation mit Teststation neben der Tür (Button „📟 Gaswarngerät“ öffnet sie): Sichtkontrolle,
+  Anzeigetest mit Prüfgas (in ≈ 35 % der Starts fällt Gerät Nr. 1 durch → Sperrfach, Gerät Nr. 2), dann einschalten;
+  Anzeige (CH₄ % UEG, O₂, H₂S, CO) oben rechts. Ein ungeprüftes defektes Gerät zeigt Methan zu niedrig an.
+- Zugang nach DGUV Regel 114-004 / DGUV Information 213-057: Statusanzeige der Gaswarnanlage außen (Grün/Gelb/Rot),
+  An-/Abmeldung bei der Leitwarte per Ex-Funkgerät (Alleinarbeit), Querlüftung (Zuluftgitter West, Abluftventilator Ost).
+- Gaswarnanlage: Voralarm 10 % UEG → Zwangslüftung, Hauptalarm 20 % UEG → Verdichter aus. Gasanalyse: Sicherheitsabschaltung
+  der Förderung bei O₂ > 6 Vol-% oder CH₄ < 25 Vol-% (Voralarm CH₄ 30 %), Quittieren erst bei guter Gasqualität.
+- Arbeitsfreigabe (Erlaubnisschein, `js/freigabe.js`, an der Steuerung) vor dem Öffnen gasführender Teile: am
+  Entspannungsventil mit N₂ spülen und Gasfreiheit messen; geprüft wird, ob alle bestätigten Maßnahmen wirklich umgesetzt sind.
 - Begehung „Gasbrunnen GB 1.03“ (erste Berme, Gelände folgt der Böschung) und „Gassammelstation GS 1“: Messung am Brunnenkopf
   und Messstutzen, Regelarmatur der Leitung 1.03 einstellbar (Über-/Untersaugung, `brunnenWerte` in `gas-modell.js`, nur Anzeige).
 - Querschnitt (`js/querschnitt.js`, aus Brunnenkopf, GS 1 oder Infokarte „Deponiegaserfassung“): maßstäblicher Schnitt Böschung
@@ -39,6 +47,6 @@ Gefälle prüfen, abhören, provisorisch unterbauen), Fackel- und BHKW-Bedienfel
 Störungskarten G1 Gasmenge zu gering · G2 Druckschwankungen · G3 Verdichter laut/heiß · G4 Motorschutz ausgelöst,
 je 3–5 Ursachen (zufällig), plus Zufallskarte und freies Üben. Falle (≈ 35 %, G1–G3): Druckklappe der Reserve V2 nach
 Wartung geschlossen. Ablauf: Diagnose → vor Ort beheben oder V2 übernehmen, V1 ex-gerecht freischalten, absperren
-(erst Druck-, dann Saugseite), entspannen → **Bestellanforderung** (`js/bestellung.js`) aus einem Katalog mit bewusst
+(erst Druck-, dann Saugseite), entspannen, mit N₂ spülen, Gasfreiheit messen, **Arbeitsfreigabe** → **Bestellanforderung** (`js/bestellung.js`) aus einem Katalog mit bewusst
 ungeeigneten Artikeln (ohne Ex-Schutz, 3G, T1, nicht leitfähige Riemen, Fremdfilter, falscher Werkstoff) mit Typ,
 Serien-Nr. und Anforderungen → Meldung. Missionsbericht mit Prüfschritten, Bestellungen, Diagrammen und PDF (`js/bericht.js`).

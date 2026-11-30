@@ -2,7 +2,7 @@
 // Ablauf: Auftrag → Begehung (Ex-Bereich) → Diagnose → vor Ort beheben oder Reserve übernehmen,
 // V1 ex-gerecht außer Betrieb nehmen und das passende Ersatzteil bestellen → Meldung → Bericht (bericht.js).
 import { sim, startSzenario, logText, logA } from './anlage-sim.js';
-import { PG, KARTEN, VOR_ORT_BEHEBBAR, BEDARF, KATALOG, GEB, MOT } from './gas-modell.js';
+import { PG, KARTEN, VOR_ORT_BEHEBBAR, BEDARF, KATALOG, GEB, MOT, FREIGABE_PUNKTE } from './gas-modell.js';
 import { f0, f1 } from './instrumente.js';
 import { sammleBericht, renderBericht, berichtAlsPDF } from './bericht.js';
 
@@ -100,10 +100,26 @@ function chkSymptom(k) {
   ];
 }
 const chkDiagnose = () => [['Ursache richtig festgestellt (Auswahl in der Meldung)', () => sim.diagnose === U0(), 'Die Diagnose entscheidet, ob vor Ort behoben werden kann oder ein Ersatzteil bestellt werden muss.']];
-const chkGaswarn = () => [['Persönliches Gaswarngerät vor dem Betreten des Ex-Bereichs eingeschaltet', () => {
-  const g = pidx(/Gaswarngerät eingeschaltet/), innen = pidx(/^(angesehen: (PI 8|K1|PDI|QI|GWA|Ex-Zonenplan|Steuerung|V[12] |Typenschild|Öl|Riementrieb|M V|TI|HV|V 8|=\+SK)|V[12] (?!.*Wahlschalter)|K1 )/);
-  return g >= 0 && (innen < 0 || g < innen);
-}, 'Im Verdichterraum kann bei Undichtheiten Methan austreten; die ortsfesten Sensoren hängen unter der Decke. Das persönliche Gerät warnt dort, wo man arbeitet (CH₄, O₂, H₂S).']];
+// Sicherheit beim Zugang zum Ex-Bereich (DGUV Regel 114-004, DGUV Information 213-057)
+const INNEN = /^(angesehen: (PI 8|K1|PDI|QI|GWA|Ex-Zonenplan|Steuerung|V[12] |Typenschild|Öl|Riementrieb|M V|TI|HV|V 8|=\+SK|Lüftung)|V[12] (?!.*Wahlschalter)|K1 )/;
+const innenIdx = () => pidx(INNEN);
+const lastIdx = (re) => { for (let i = sim.log.length - 1; i >= 0; i--) if (re.test(sim.log[i].text)) return i; return -1; };
+const vorInnen = (re) => { const g = pidx(re), i = innenIdx(); return g >= 0 && (i < 0 || g < i); };
+const chkGaswarn = () => [
+  ['Status der Gaswarnanlage am Eingang vor dem Betreten geprüft', () => vorInnen(/angesehen: Status Gaswarnanlage/), 'Der Leuchtmelder außen zeigt, ob die ortsfeste Gaswarnanlage Alarm meldet – betreten nur bei Grün.'],
+  ['Gaswarngerät vor Gebrauch geprüft (Sichtkontrolle und Anzeigetest mit Prüfgas bestanden)', () => hat(/Gaswarngerät Nr\. \d eingeschaltet und mitgeführt \(Sichtkontrolle und Anzeigetest i\. O\.\)/), 'Vor jeder Schicht Sichtkontrolle und Anzeigetest mit Prüfgas (DGUV Information 213-057). Ein Gerät, das den Test nicht besteht, wird gesperrt und nicht verwendet.'],
+  ['Persönliches Gaswarngerät vor dem Betreten des Ex-Bereichs eingeschaltet', () => vorInnen(/Gaswarngerät Nr\. \d eingeschaltet/), 'Im Verdichterraum kann bei Undichtheiten Methan austreten; die ortsfesten Sensoren hängen unter der Decke. Das persönliche Gerät warnt dort, wo man arbeitet (CH₄, O₂, H₂S).'],
+  ['Vor dem Betreten bei der Leitwarte angemeldet und nach Abschluss abgemeldet', () => vorInnen(/bei der Leitwarte angemeldet/) && !sim.G.angemeldet && lastIdx(/bei der Leitwarte abgemeldet/) > lastIdx(INNEN), 'Alleinarbeit im Ex-Bereich: Die Leitwarte muss wissen, wer sich in der Station aufhält, und bei ausbleibender Rückmeldung Hilfe schicken. Das Handy bleibt draußen – Verbindung über das Ex-Funkgerät.'],
+];
+// Arbeitsfreigabe für die Instandsetzung durch die Fachfirma (TRBS 1112 Teil 1; DGUV Regel 114-004, 6.3.2)
+const num = (x) => parseFloat(String(x ?? '').replace(',', '.'));
+function freigabeOk() {
+  const f = sim.G.freigabe; if (!f) return false;
+  const alle = FREIGABE_PUNKTE.every(([k]) => f[k] && f.ist[k]);
+  const m = f.gasMess; const werte = !!m && m.ch4 !== null && Math.abs(num(f.ch4) - m.ch4) <= 1 && Math.abs(num(f.o2) - m.o2) <= 0.3;
+  return alle && werte && f.arbeit.length > 2;
+}
+const chkFreigabe = () => [['Arbeitsfreigabe (Erlaubnisschein) für die Instandsetzung von V1 ausgestellt – Maßnahmen tatsächlich umgesetzt, Messwerte richtig eingetragen', freigabeOk, 'Vor dem Öffnen gasführender Teile: freischalten und sichern, absperren, entspannen, mit Stickstoff spülen, Gasfreiheit messen, Auflagen (keine Zündquellen, Überbrückung, Gaswarngerät) festlegen – und das schriftlich an die Fachfirma übergeben.']];
 const chkVorOrt = (u) => {
   const c = [['Ursache vor Ort beseitigt', behoben, 'Die Ursache lag nicht an einem defekten Bauteil und konnte ohne Ersatzteil behoben werden.']];
   if (u === 'riemen_locker') c.push(...chkFreischalten('Vor dem Öffnen des Riemenschutzes'));
@@ -148,10 +164,10 @@ function gasChecks() {
   const c = [...chkSymptom(G.karte), ...chkDiagnose()];
   if (fix) return [...c, ...chkVorOrt(u), ...chkEnde()];
   if (u === 'fds') return [...c, ...chkBestellung(u), ['Absaugung aufrechterhalten (kein Verdichter ohne Not abgeschaltet)', () => G.g.some((x) => x.run), 'Die FDS liegt in der gemeinsamen Saugleitung – die Reserve hilft nicht. Bis zum Tausch läuft die Absaugung mit verminderter Leistung weiter.'], ...chkEnde()];
-  return [...c, ...chkAusser(), ...chkBestellung(u), ...chkEnde()];
+  return [...c, ...chkAusser(), ...chkFreigabe(), ...chkBestellung(u), ...chkEnde()];
 }
 const zust = (x) => x.stoer ? `Störung (${x.stoer})` : !x.rep ? `Rep.-Sch. 0${x.schloss ? ', gesichert' : ''}` : x.run ? `Betrieb ${f1(x.f)} Hz, ${WAHL[x.wahl]}` : `bereit, ${WAHL[x.wahl]}`;
-const REIHENFOLGE = 'Persönliches Gaswarngerät einschalten – Reserve V2 prüfen (AUTO, Reparaturschalter EIN, Saug- und Druckklappe offen) – V1 Wahlschalter 0 – V2 übernimmt, Unterdruck und Gasmenge kontrollieren – Reparaturschalter V1 auf 0, Schloss – Einschaltversuch – Druckklappe zu – Saugklappe zu – Entspannen über die Abblaseleitung – Typenschild ablesen – Ersatzteil mit Typ, Serien-Nr. und Ex-Anforderungen bestellen – Meldung';
+const REIHENFOLGE = 'Status Gaswarnanlage am Eingang prüfen – Gaswarngerät: Sichtkontrolle, Anzeigetest, einschalten – bei der Leitwarte anmelden – Reserve V2 prüfen (AUTO, Reparaturschalter EIN, Saug- und Druckklappe offen) – V1 Wahlschalter 0 – V2 übernimmt, Unterdruck und Gasmenge kontrollieren – Reparaturschalter V1 auf 0, Schloss – Einschaltversuch – Druckklappe zu – Saugklappe zu – Entspannen über die Abblaseleitung – mit Stickstoff spülen, Gasfreiheit messen – Arbeitsfreigabe (Erlaubnisschein) für die Fachfirma ausstellen – Typenschild ablesen – Ersatzteil mit Typ, Serien-Nr. und Ex-Anforderungen bestellen – Meldung – bei der Leitwarte abmelden';
 
 function gasMission(karte, art = 'karte') {
   const zufall = art === 'zufall';
@@ -174,6 +190,11 @@ function gasMission(karte, art = 'karte') {
       if (sim.diagnose && sim.diagnose !== u) h.push(`Gewählt wurde: ${sim.diagnose === 'unklar' ? 'Ursache nicht eindeutig' : KARTEN[G.karte].ursachen[sim.diagnose]}.`);
       if (!sim.diagnose) h.push('Es wurde keine Ursache in einer Meldung angegeben.');
       if (!G.gaswarn) h.push('Das persönliche Gaswarngerät wurde nicht eingeschaltet.');
+      if (hat(/Gaswarngerät Nr\. \d eingeschaltet .* OHNE/)) h.push(`Das Gaswarngerät wurde ohne vollständige Prüfung verwendet${hat(/Anzeigetest nicht bestanden!/) ? ' – obwohl es den Anzeigetest NICHT bestanden hatte (es zeigt Methan zu niedrig an)' : ''}.`);
+      if (G.gwg.defekt && G.gwg.nr === 2) h.push('Das defekte Gaswarngerät Nr. 1 wurde erkannt und gesperrt.');
+      if (G.freigabe && !freigabeOk()) { const f = G.freigabe, falsch = FREIGABE_PUNKTE.filter(([k]) => f[k] && !f.ist[k]).map(([, t]) => t.split(',')[0]), fehlt = FREIGABE_PUNKTE.filter(([k]) => !f[k]).map(([, t]) => t.split(',')[0]); if (falsch.length) h.push(`Arbeitsfreigabe: bestätigt, aber nicht umgesetzt: ${falsch.join('; ')}.`); if (fehlt.length) h.push(`Arbeitsfreigabe: nicht festgelegt: ${fehlt.join('; ')}.`); if (!f.gasMess) h.push('Arbeitsfreigabe: Die Messwerte stammen nicht aus einer eigenen Messung am Spülanschluss.'); }
+      if (hat(/Sicherheitsabschaltung Gasförderung/)) h.push('Die Gasanalyse hat die Förderung abgeschaltet (zu viel Sauerstoff bzw. zu wenig Methan im Gas).');
+      if (hat(/Zwangslüftung Verdichterraum EIN/)) h.push('Die Gaswarnanlage ging in Voralarm (Zwangslüftung) – Gas ist in den Raum gelangt.');
       if (fix && hat(/V1 Reparaturschalter AUS/) && u !== 'riemen_locker') h.push('Die Ursache war vor Ort behebbar – eine Außerbetriebnahme von V1 war nicht nötig.');
       if (G.falle) h.push(hat(/V2 Druckklappe HV 822 0 → /) ? 'Die nach der Wartung geschlossene Druckklappe der Reserve V2 wurde erkannt und geöffnet.' : 'Die Druckklappe HV 822 der Reserve V2 war nach der Wartung geschlossen geblieben und wurde nicht geöffnet.');
       if (hat(/V2 Abschaltung: Druckgastemperatur/)) h.push('V2 lief gegen die geschlossene Druckklappe (Sicherheitsventil bläst ab) und wurde wegen Übertemperatur abgeschaltet.');
@@ -227,7 +248,7 @@ export function initMissionen({ ui, walk, setExam }) {
     let m = MISSIONEN.find((x) => x.id === id);
     if (m.wuerfel) m = m.wuerfel();
     const exam = $('misExam').checked; ui.erklaer = !exam; setExam(exam);
-    startSzenario({ gas: m.gas || null, speed: m.speed || +$('spSel').value, titel: `Mission „${m.titel}“${exam ? ' (Prüfungsmodus)' : ''}` });
+    startSzenario({ gas: m.gas || null, gasOpt: m.gasOpt || {}, speed: m.speed || +$('spSel').value, titel: `Mission „${m.titel}“${exam ? ' (Prüfungsmodus)' : ''}` });
     ui.diagnose = !!m.gas;
     aktiv = m; ctx = { t0: performance.now(), tSim0: sim.G.t, exam, werteStart: m.werte ? m.werte() : [] };
     $('mis').style.display = 'none';

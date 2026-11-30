@@ -267,7 +267,7 @@ import { initQuerschnitt } from './js/querschnitt.js';
 import { instMeshes, insts, updateInstruments } from './js/instrumente.js';
 import { createWalk } from './js/begehung.js';
 import { simTick, sim, logA } from './js/anlage-sim.js';
-import { gaswarngeraet } from './js/gas-modell.js';
+import { initFreigabe } from './js/freigabe.js';
 
 // ------------------------------------------------------------------ Renderer / Szene
 const canvas = document.getElementById('c');
@@ -932,8 +932,9 @@ const spinGV = [];
 // Begehbare Gasverdichterstation mit Vor-Ort-Instrumenten und Simulation → js/gas-szene.js
 const fui = initAnlageUI();
 const gvs = buildGasstation(scene, { box, M, std }, INT, { toast: (m) => fui.toast(m), getCam: () => camera.position, ground: (x, z) => H(x, z),
-  querschnitt: () => qs.open(), goTo: (k) => walk.goTo(k) });
+  querschnitt: () => qs.open(), goTo: (k) => walk.goTo(k), freigabe: () => frg.open(), openDetail: (id) => fui.openDetail(id) });
 const qs = initQuerschnitt(fui);
+const frg = initFreigabe(fui);
 initBestellung(fui);
 
 // ------------------------------------------------------------------ Fahrzeuge
@@ -1130,7 +1131,7 @@ bWalk.onclick = () => {
 const _enter = walk.enter, _exit = walk.exit;
 walk.enter = (k) => { stopAuto(); setInterior(false); deselect(); vehicles.forEach(v => v.obj.visible = false); _enter(k); walkBtn(true); };
 walk.exit = () => { _exit(); walkBtn(false); vehicles.forEach(v => v.obj.visible = traffic); layout(); };
-document.getElementById('bGw').onclick = () => fui.toast(gaswarngeraet(sim.G, logA));
+document.getElementById('bGw').onclick = () => (sim.G.gaswarn ? fui.toast('Das Gaswarngerät ist eingeschaltet – Anzeige oben rechts.') : fui.openDetail('gv_lade'));
 document.getElementById('bPlan').onclick = () => fui.openDetail('gv_plan');
 initMissionen({ ui: fui, walk, setExam: (on) => document.body.classList.toggle('exam', on) });
 

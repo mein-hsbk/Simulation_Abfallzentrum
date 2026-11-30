@@ -3,7 +3,7 @@
 // (optional) abgesacktem Auflager, Fackel und BHKW. Geometrie der Verdichter: index.html (INT).
 import * as THREE from 'three';
 import { PG, GEB, MOT, RIEMEN, EXZONEN, vName, setWahl, setRep, setSchloss, einschaltversuch, setKlappe, setEnt, quittieren, setMotorschutz,
-  riemenschutz, nachspannen, oelNachfuellen, k1Ablassen, k1Spuelen, siphonAuffuellen, wsUnterbauen, gaswarngeraet, messung, BRUNNEN, brunnenWerte, setBrunnenVentil } from './gas-modell.js';
+  riemenschutz, nachspannen, oelNachfuellen, k1Ablassen, k1Spuelen, siphonAuffuellen, wsUnterbauen, gaswarngeraet, gwgSicht, gwgTest, gwgTausch, gwgMessFaktor, anmelden, n2Spuelen, gasfreiMessen, messung, BRUNNEN, brunnenWerte, setBrunnenVentil } from './gas-modell.js';
 import { insts } from './instrumente.js';
 import { sim, logA } from './anlage-sim.js';
 import { f1, f0, noise, gauge, lcd, lamp, plate, senses, makeInstFactory } from './instrumente.js';
@@ -42,14 +42,29 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
 
   // ---------------------------------------------------------------- Eingang, Ex-Zonenplan, Gaswarnanlage, Gasanalyse
   makeInst('gv_eingang', { name: 'Zugang Gasverdichterstation', tag: 'Ex-Bereich', pos: [X(-5) + 1.05, 1.55, cz - 4.07], rotY: Math.PI, size: 0.5, aspect: 0.7, res: 256,
-    info: 'Explosionsgefährdeter Bereich. Zutritt nur für unterwiesenes Personal mit eingeschaltetem persönlichem Gaswarngerät (CH₄/O₂/H₂S). Funkenbildende Arbeiten nur mit Erlaubnisschein; Mobiltelefone und nicht ex-geschützte Geräte bleiben draußen.',
+    info: 'Explosionsgefährdeter Bereich. Zutritt nur für unterwiesenes Personal: 1. Statusanzeige der Gaswarnanlage links neben der Tür prüfen (nur bei Grün betreten). 2. Persönliches Gaswarngerät aus der Ladestation – Sichtkontrolle, Anzeigetest mit Prüfgas, einschalten, am Kragen tragen. 3. Per Ex-Funkgerät bei der Leitwarte an- und nach dem Verlassen wieder abmelden (Alleinarbeit). Arbeiten an gasführenden Teilen nur mit Arbeitsfreigabe (Erlaubnisschein). Mobiltelefone und nicht ex-geschützte Geräte bleiben draußen.',
     draw: (ctx, W, Hc) => {
       ctx.fillStyle = '#f5c400'; ctx.fillRect(0, 0, W, Hc); ctx.strokeStyle = '#111'; ctx.lineWidth = W * 0.03; ctx.strokeRect(W * 0.04, W * 0.04, W * 0.92, Hc - W * 0.08);
       ctx.fillStyle = '#111'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `bold ${W * 0.2}px Arial`; ctx.fillText('Ex', W / 2, Hc * 0.28);
       ctx.font = `bold ${W * 0.075}px Arial`; ctx.fillText('Explosionsgefährdeter', W / 2, Hc * 0.55); ctx.fillText('Bereich', W / 2, Hc * 0.66);
-      ctx.font = `${W * 0.06}px Arial`; ctx.fillText('Zutritt nur mit Gaswarngerät', W / 2, Hc * 0.82);
+      ctx.font = `${W * 0.052}px Arial`; ctx.fillText('Zutritt nur mit geprüftem Gaswarngerät', W / 2, Hc * 0.79); ctx.fillText('An- und Abmeldung bei der Leitwarte', W / 2, Hc * 0.88);
     },
-    actions: () => [{ label: G().gaswarn ? 'Gaswarngerät ist eingeschaltet' : 'Persönliches Gaswarngerät einschalten und mitnehmen', fn: () => toast(gaswarngeraet(G(), logA)) }] });
+    actions: () => [
+      { label: G().angemeldet ? 'Bei der Leitwarte abmelden (Ex-Funkgerät)' : 'Bei der Leitwarte anmelden (Ex-Funkgerät)', fn: () => toast(anmelden(G(), !G().angemeldet, logA)) },
+      { label: 'Zur Ladestation der Gaswarngeräte', fn: () => hooks.openDetail && setTimeout(() => hooks.openDetail('gv_lade'), 0) },
+    ] });
+  // Statusanzeige der Gaswarnanlage außen neben der Tür (Leuchtmelder)
+  box(scene, 0.34, 0.5, 0.1, std(0x7f8c8d), X(-6.4), 1.95, cz - 4.08, 0, false);
+  makeInst('gv_status', { name: 'Statusanzeige Gaswarnanlage am Eingang', tag: 'Status Gaswarnanlage', pos: [X(-6.4), 2.2, cz - 4.14], rotY: Math.PI, size: 0.3, aspect: 1.4, res: 256,
+    info: 'Leuchtmelder der ortsfesten Gaswarnanlage außen am Zugang: Grün = Normalbetrieb, Gelb = Voralarm / Zwangslüftung läuft, Rot blinkend mit Hupe = Hauptalarm. Nur bei Grün betreten; bei Gelb nur nach Rücksprache mit der Leitwarte und mit Gaswarngerät, bei Rot nicht betreten.',
+    draw: (ctx, W, Hc) => {
+      const v = G().gw, t = performance.now() / 400;
+      ctx.fillStyle = '#2d3436'; ctx.fillRect(0, 0, W, Hc); ctx.fillStyle = '#dfe6e9'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `bold ${W * 0.1}px Arial`; ctx.fillText('Gaswarnanlage', W / 2, Hc * 0.08);
+      [['#e74c3c', 'Hauptalarm', v > 20 && Math.floor(t) % 2 === 0], ['#f1c40f', 'Voralarm', v > 10], ['#2ecc71', 'Betrieb', v <= 10]].forEach(([c, l, an], k) => {
+        const y = Hc * (0.27 + k * 0.25); ctx.fillStyle = an ? c : '#3d4446'; ctx.beginPath(); ctx.arc(W * 0.3, y, W * 0.12, 0, 7); ctx.fill();
+        ctx.fillStyle = '#dfe6e9'; ctx.font = `${W * 0.085}px Arial`; ctx.textAlign = 'left'; ctx.fillText(l, W * 0.48, y); ctx.textAlign = 'center';
+      });
+    } });
   makeInst('gv_ex', { name: 'Ex-Zonenplan Gasverdichterstation (Auszug Explosionsschutzdokument)', tag: 'Ex-Zonenplan', pos: [X(-3.1), 1.6, cz - 4.07], rotY: Math.PI, size: 0.55, aspect: 0.75,
     info: 'Auszug aus dem Explosionsschutzdokument: Einteilung in Zonen und Anforderungen an Betriebsmittel. Ersatzteile für elektrische und nicht elektrische Geräte in Zone 1 müssen mindestens der Gerätekategorie 2G entsprechen.',
     draw: (ctx, W, Hc) => {
@@ -69,11 +84,12 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
   // Ladestation persönliche Gaswarngeräte neben dem Eingang
   box(scene, 0.5, 0.6, 0.18, std(0x34495e), X(-6.4), 1.0, cz - 4.1, 0, false);
   makeInst('gv_lade', { name: 'Ladestation persönliche Gaswarngeräte', tag: 'Gaswarngeräte', pos: [X(-6.4), 1.3, cz - 4.2], rotY: Math.PI, size: 0.46, aspect: 1.2, res: 256,
-    info: 'Ladestation mit tragbaren Mehrgas-Warngeräten (CH₄ in % UEG, O₂, H₂S, CO). Vor dem Betreten des Ex-Bereichs ein Gerät entnehmen, einschalten (Selbsttest) und am Kragen tragen. Alarm 1 bei 10 % UEG, Alarm 2 bei 20 % UEG: Bereich sofort verlassen.',
+    info: 'Ladestation mit Teststation für tragbare Mehrgas-Warngeräte (CH₄ in % UEG, O₂, H₂S, CO) und Ex-Funkgeräten. Vor jeder Schicht: Sichtkontrolle und Anzeigetest mit Prüfgas (DGUV Information 213-057). Gerät nur verwenden, wenn der Test bestanden ist; ein Gerät mit nicht bestandenem Test ins Sperrfach legen und ein anderes nehmen. Alarm 1 bei 10 % UEG, Alarm 2 bei 20 % UEG: Bereich sofort verlassen.',
     draw: (ctx, W, Hc) => {
       ctx.fillStyle = '#2c3e50'; ctx.fillRect(0, 0, W, Hc); ctx.fillStyle = '#ecf0f1'; ctx.font = `bold ${W * 0.07}px Arial`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText('Gaswarngeräte', W / 2, Hc * 0.04);
       for (let k = 0; k < 3; k++) {
-        const x = W * (0.12 + k * 0.28), y = Hc * 0.2, w = W * 0.2, h = Hc * 0.62, weg = k === 0 && G().gaswarn;
+        const gg = G().gwg, x = W * (0.12 + k * 0.28), y = Hc * 0.2, w = W * 0.2, h = Hc * 0.62, weg = (k === 0 && (gg.nr > 1 || G().gaswarn)) || (k === 1 && gg.nr > 1 && G().gaswarn);
+        if (k === 0 && gg.nr > 1 && gg.aussortiert) { ctx.fillStyle = '#c0392b'; ctx.fillRect(x - 4, y - 4, w + 8, h + 8); ctx.fillStyle = '#fff'; ctx.font = `bold ${W * 0.035}px Arial`; ctx.fillText('GESPERRT', x + w / 2, y + h / 2); continue; }
         ctx.fillStyle = '#1b2631'; ctx.fillRect(x - 4, y - 4, w + 8, h + 8);
         if (weg) continue;
         ctx.fillStyle = '#f39c12'; ctx.fillRect(x, y, w, h); ctx.fillStyle = '#111'; ctx.fillRect(x + w * 0.15, y + h * 0.12, w * 0.7, h * 0.3);
@@ -81,7 +97,13 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
       }
       ctx.fillStyle = '#ecf0f1'; ctx.font = `${W * 0.055}px Arial`; ctx.fillText('Vor Betreten einschalten!', W / 2, Hc * 0.88);
     },
-    actions: () => [{ label: G().gaswarn ? 'Gaswarngerät ist eingeschaltet' : 'Gaswarngerät entnehmen, einschalten und anlegen', fn: () => toast(gaswarngeraet(G(), logA)) }] });
+    detail: (ctx, W, Hc) => { const g = G(), gg = g.gwg; lcd(ctx, W, Hc, `Teststation · Gerät Nr. ${gg.nr}`, [`Sichtkontrolle: ${gg.sicht ? 'i. O.' : 'offen'}`, gg.test === null ? 'Anzeigetest: offen' : gg.test ? { t: 'Anzeigetest: BESTANDEN', c: '#55efc4' } : { t: 'Anzeigetest: NICHT BESTANDEN', c: '#ff7675' }, `Gerät: ${g.gaswarn ? 'eingeschaltet, angelegt' : 'in der Ladeschale'}`, `Funk: ${g.angemeldet ? 'bei Leitwarte angemeldet' : 'nicht angemeldet'}`], { lcdH: 0.6, fs: 0.06 }); },
+    actions: () => G().gaswarn ? [{ label: 'Gaswarngerät ist eingeschaltet und angelegt', fn: () => toast('Die Anzeige läuft oben rechts mit.') }] : [
+      { label: `Sichtkontrolle Gerät Nr. ${G().gwg.nr} (Gehäuse, Sensoröffnungen, Akku, Prüfplakette)`, fn: () => toast(gwgSicht(G(), logA)) },
+      { label: 'Anzeigetest mit Prüfgas in der Teststation', fn: () => toast(gwgTest(G(), logA)) },
+      ...(G().gwg.nr === 1 ? [{ label: 'Gerät ins Sperrfach legen und nächstes Gerät nehmen', fn: () => toast(gwgTausch(G(), logA)) }] : []),
+      { label: 'Gerät einschalten und am Kragen anlegen', fn: () => toast(gaswarngeraet(G(), logA)) },
+    ] });
 
   // Aufstellungsplan am Eingang innen (Grundriss mit Positionsnummern, „Sie sind hier“)
   const PLAN = [['gv_pi801'], ['gv_k1'], ['gv_pdi'], ['gv_hs0'], ['gv_pis0'], ['gv_v0'], ['gv_rk0'], ['gv_pid0'], ['gv_ti0'], ['gv_hd0'], ['gv_ent0'], ['gv_rs0'], ['gv_oel0'], ['gv_mot0'], ['gv_sk0'],
@@ -129,8 +151,8 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
     ctx.fillStyle = '#d63031'; ctx.fillText('●  Sie sind hier', m, Hc - m * 1.3);
   }
   makeInst('gv_gw', { name: 'Gaswarnanlage Verdichterraum', tag: 'GWA', pos: [X(-3.2), 1.7, cz - 3.72], size: 0.34, aspect: 0.7,
-    info: 'Ortsfeste Gaswarnanlage mit zwei CH₄-Sensoren unter der Decke (Methan ist leichter als Luft). Voralarm 10 % UEG: Zwangslüftung ein. Hauptalarm 20 % UEG: Abschaltung der Verdichter, Alarm in der Leitwarte.',
-    draw: (ctx, W, Hc) => { const v = G().gw; lcd(ctx, W, Hc, 'Gaswarnanlage', [`Sensor 1  ${f0(v)} % UEG`, `Sensor 2  ${f0(v * 0.8)} % UEG`, v > 10 ? { t: 'VORALARM', c: '#ff7675' } : 'Normalbetrieb'], { lcdH: 0.6, fs: 0.085 }); } });
+    info: 'Ortsfeste Gaswarnanlage mit zwei CH₄-Sensoren unter der Decke (Methan ist leichter als Luft), Statusanzeige außen am Eingang. Voralarm 10 % UEG (≈ 0,44 Vol-%): Zwangslüftung ein, Meldung Leitwarte. Hauptalarm 20 % UEG: Verdichter aus, nicht ex-geschützte Betriebsmittel spannungsfrei, Hupe/Blitzleuchte, Lüftung läuft weiter (ex-geschützt). Bei Ausfall oder Störung eines Sensors wird ebenfalls Alarm ausgelöst.',
+    draw: (ctx, W, Hc) => { const v = G().gw; lcd(ctx, W, Hc, 'Gaswarnanlage', [`Sensor 1  ${f0(v)} % UEG`, `Sensor 2  ${f0(v * 0.8)} % UEG`, v > 20 ? { t: 'HAUPTALARM', c: '#ff7675' } : v > 10 ? { t: 'VORALARM', c: '#fdcb6e' } : 'Normalbetrieb', `Lüftung: ${G().lueft === 'zwang' ? 'ZWANGSLÜFTUNG' : 'Grundlüftung'}`], { lcdH: 0.6, fs: 0.085 }); } });
   makeInst('gv_ga', { name: 'Gasanalyse Deponiegas', tag: 'QI 801/802', pos: [X(-6.5), 1.4, cz - 3.29], size: 0.42, aspect: 0.62,
     info: 'Kontinuierliche Gasanalyse am Drucksammler (Infrarot für CH₄/CO₂, elektrochemisch für O₂). Steigt O₂ über 2,5 Vol-%, wird irgendwo Luft angesaugt – im Netz durch zu hohen Unterdruck oder an einer Undichtheit in der Station.',
     draw: (ctx, W, Hc) => { const g = G(); lcd(ctx, W, Hc, 'Gasanalyse', [`CH4  ${f1(g.ch4 + noise(0.1, 2))} Vol-%`, `CO2  ${f1(Math.max(0, 96 - g.ch4 * 1.08 - g.o2 * 4.7 + noise(0.1, 3)))} Vol-%`, g.o2 > 2.5 ? { t: `O2   ${f1(g.o2)} Vol-%`, c: '#ff7675' } : `O2   ${f1(g.o2)} Vol-%`], { lcdH: 0.6, fs: 0.09 }); } });
@@ -266,7 +288,10 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
     makeInst(`gv_ent${i}`, { name: `Entspannungsventil ${nr} (Abblaseleitung über Dach)`, tag: `V 8${i + 1}3`, pos: [X(-1.3), 1.42, z0 + s * 0.4], rotY: ry, size: 0.15, aspect: 0.6, res: 128,
       info: 'Entspannt den abgesperrten Verdichter über die Abblaseleitung ins Freie. Erst öffnen, wenn Saug- und Druckklappe geschlossen sind – sonst strömt Gas aus dem Netz ab.',
       draw: (ctx, W, Hc) => { const a = x().ent; ctx.fillStyle = a ? '#ffeaa7' : '#ecf0f1'; ctx.fillRect(0, 0, W, Hc); ctx.fillStyle = '#111'; ctx.font = `bold ${W * 0.15}px Arial`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`V 8${i + 1}3`, W / 2, Hc * 0.3); ctx.font = `${W * 0.14}px Arial`; ctx.fillText(a ? 'offen' : 'zu', W / 2, Hc * 0.72); },
-      actions: () => [{ typ: 'wahl', label: 'Entspannungsventil', wert: x().ent ? 'auf' : 'zu', optionen: [['zu', 'ZU'], ['auf', 'AUF']], fn: (v) => setEnt(G(), i, v === 'auf', logA) }] });
+      actions: () => [{ typ: 'wahl', label: 'Entspannungsventil', wert: x().ent ? 'auf' : 'zu', optionen: [['zu', 'ZU'], ['auf', 'AUF']], fn: (v) => setEnt(G(), i, v === 'auf', logA) },
+        { typ: 'titel', label: 'Vorbereitung zum Öffnen (Spülanschluss)' },
+        { label: 'Mit Stickstoff spülen (N₂-Flasche am Spülanschluss)', fn: () => toast(n2Spuelen(G(), i, logA)) },
+        { label: 'Gasfreiheit am Spülanschluss messen (Gaswarngerät mit Pumpe)', fn: () => toast(gasfreiMessen(G(), i, logA)) }] });
     makeInst(`gv_sk${i}`, { name: `Vor-Ort-Steuerstelle ${nr}`, tag: `=+SK ${nr}`, pos: [X(2.7), 1.36, pz + s * 0.09], rotY: ry, size: 0.32, aspect: 1.0,
       info: 'Vor-Ort-Bedienung: Wahlschalter HAND/0/AUTO (AUTO = Regelung PIC 801, V2 übernimmt automatisch als Reserve) und abschließbarer Reparaturschalter (Lasttrennschalter, ex-geschützt) zum sicheren Freischalten.',
       draw: (ctx, W, Hc) => {
@@ -314,7 +339,20 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
       { typ: 'titel', label: 'Motorschutzschalter (Einstellwert)' },
       { typ: 'zahl', label: 'Motorschutz V1', wert: +G().g[0].ms.toFixed(1), min: 1, max: 20, einheit: 'A', fn: (v) => setMotorschutz(G(), 0, v, logA) },
       { typ: 'zahl', label: 'Motorschutz V2', wert: +G().g[1].ms.toFixed(1), min: 1, max: 20, einheit: 'A', fn: (v) => setMotorschutz(G(), 1, v, logA) },
+      { typ: 'titel', label: 'Instandsetzung durch Fachfirma' },
+      { label: 'Arbeitsfreigabe (Erlaubnisschein) für V1 ausstellen', fn: () => hooks.freigabe && setTimeout(() => hooks.freigabe(), 0) },
     ] });
+
+  // ---------------------------------------------------------------- Lüftung: Querlüftung (Zuluft unten West, Abluftventilator oben Ost)
+  const gitterM = std(0x95a5a6, { r: 0.5, m: 0.4 });
+  for (const z of [cz - 1.6, cz + 1.6]) for (const [gx, sx] of [[X(-9) - 0.03, -1], [X(-8.78), 1]]) {
+    box(scene, 0.04, 0.55, 0.9, gitterM, gx, 0.25, z, 0, false);
+    for (let k = 0; k < 5; k++) box(scene, 0.03, 0.035, 0.86, M.steelDark, gx + sx * 0.03, 0.32 + k * 0.1, z, 0, false);
+  }
+  makeInst('gv_lueft', { name: 'Lüftung Verdichterraum (Zuluftgitter West, Abluftventilator Ost)', tag: 'Lüftung', pos: [X(-8.76), 1.25, cz + 0.2], rotY: Math.PI / 2, size: 0.34, aspect: 0.75, res: 256,
+    info: 'Querlüftung: Zuluft über Gitter unten in der Westwand, Abluft oben in der Ostwand (Methan steigt nach oben). Grundlüftung dauernd mit mindestens 5-fachem Luftwechsel je Stunde; bei Voralarm der Gaswarnanlage schaltet der ex-geschützte Abluftventilator auf Zwangslüftung. Zuluftgitter nie zustellen oder abdecken.',
+    draw: (ctx, W, Hc) => { const g = G(); lcd(ctx, W, Hc, 'Lüftung', [g.lueft === 'zwang' ? { t: 'Zwangslüftung', c: '#fdcb6e' } : 'Grundlüftung', g.lueft === 'zwang' ? 'LW 12-fach/h' : 'LW 5-fach/h', 'Zuluft frei'], { lcdH: 0.6, fs: 0.085 }); },
+    actions: () => [{ label: 'Zuluftgitter und Ventilator kontrollieren', fn: () => { logA('Lüftung Verdichterraum kontrolliert: Zuluftgitter frei, Abluftventilator läuft'); toast('Zuluftgitter frei, Abluftventilator läuft – Querlüftung wirksam.'); } }] });
 
   // ---------------------------------------------------------------- Hauptsammler außen, Fackel, BHKW
   makeInst('gv_ws', { name: 'Hauptsammler PE d 250 (Zulauf zur Station)', tag: 'Hauptsammler', pos: [181.6, 1.95, -39.7], size: 0.36, aspect: 0.45, res: 256,
@@ -344,7 +382,7 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
   box(gb, 0.12, 0.03, 0.03, std(0xc0392b), BX + 0.3 * nx, BY + 1.06, BZ + 0.3 * nz, 0, false);
   noCol(gb);
   const bw = () => brunnenWerte(G());
-  const messeB = (wo) => { const b = bw(); const t = `${wo}: Unterdruck −${f1(wo.startsWith('GS') ? b.pGs : b.pB)} mbar · CH₄ ${f1(b.ch4)} % · CO₂ ${f1(b.co2)} % · O₂ ${f1(b.o2)} % · ${f0(b.t)} °C${wo.startsWith('GS') ? '' : ` · ca. ${f1(b.q)} Nm³/h`}`; logA(`Handmessung ${t}`, 'messung'); toast(t); };
+  const messeB = (wo) => { if (!G().gaswarn) { toast('Arbeiten an Gasbrunnen und Sammelstation nur mit eingeschaltetem persönlichem Gaswarngerät (Ladestation an der Verdichterstation oder Button „Gaswarngerät“).'); logA(`${wo}: Messung abgebrochen – kein Gaswarngerät`); return; } const b = bw(); const t = `${wo}: Unterdruck −${f1(wo.startsWith('GS') ? b.pGs : b.pB)} mbar · CH₄ ${f1(b.ch4)} % · CO₂ ${f1(b.co2)} % · O₂ ${f1(b.o2)} % · ${f0(b.t)} °C${wo.startsWith('GS') ? '' : ` · ca. ${f1(b.q)} Nm³/h`}`; logA(`Handmessung ${t}`, 'messung'); toast(t); };
   makeInst('gb_kopf', { name: `Brunnenkopf ${BRUNNEN.name} mit Mess- und Probenahmestutzen`, tag: BRUNNEN.name, pos: [BX + 0.15 * nx, BY + 1.3, BZ + 0.15 * nz], rotY: br, size: 0.2, aspect: 0.6, res: 128,
     info: `Vertikaler Gasbrunnen (Tiefe ${f1(BRUNNEN.tiefe)} m, Filterstrecke ${BRUNNEN.filter}) auf der ersten Berme. Am Kopf: Abschluss des Vollrohrs mit Teleskop-Ausgleich für Setzungen, Mess- und Probenahmestutzen mit Kugelhahn, Anschluss der Gasleitung zur Sammelstation ${BRUNNEN.gs}. Eingeregelt wird der Brunnen an der Sammelstation, nicht am Kopf.`,
     draw: plate(BRUNNEN.name, '#f6e58d'),
@@ -370,7 +408,7 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
     const g = G(), cam = hooks.getCam && hooks.getCam(); if (!hud) return;
     const zeigen = g.gaswarn && document.body.classList.contains('walking'); hud.style.display = zeigen ? 'block' : 'none'; if (!zeigen || !cam) return;
     const innen = cam.x > cx - 9 && cam.x < cx + 9 && cam.z > cz - 4 && cam.z < cz + 4;
-    const ch4 = innen ? g.gw * 1.4 : 0, h2s = innen ? g.gw * 0.8 : 0, o2 = 20.9 - (innen ? g.gw * 0.02 : 0);
+    const ch4 = innen ? g.gw * 1.4 * gwgMessFaktor(g) : 0, h2s = innen ? g.gw * 0.8 : 0, o2 = 20.9 - (innen ? g.gw * 0.02 : 0);
     const alarm = ch4 >= 10 || h2s >= 5;
     hud.className = alarm ? 'alarm' : '';
     hud.innerHTML = `<b>Gaswarngerät</b><span>CH₄ ${f0(ch4)} % UEG</span><span>O₂ ${f1(o2)} %</span><span>H₂S ${f0(h2s)} ppm</span><span>CO 0 ppm</span>`;
