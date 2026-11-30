@@ -102,7 +102,7 @@ export function createGas(karte = null, ursache = null, falle = false) {
   const G = { t: 8 * 3600, karte, ursache, ursache0: ursache, falle, g: [geblaese(1), geblaese(2)], sp: PG.SOLL,
     pn: 35, pField: 30, qNetz: 0, q: 0, ch4: PG.CH4, o2: 0.4, airK1: 0, airAblass: 0, pdi: 3, k1: 30, siphon: 100, k1gespuelt: false,
     ws: { aktiv: ursache === 'wassersack', prov: false, rest: ursache === 'wassersack' ? 1 : 0 }, pnMin: 99, pnMax: 0, puls: 0, pulsWin: [],
-    qBhkw: 0, qFackel: 0, pel: 0, fackel: false, bhkw: 'betrieb', vGas: 0, vDiffus: 0, eKwh: 0, stillT: 0, gaswarn: false, gw: 0, br: { ventil: 45 },
+    qBhkw: 0, qFackel: 0, pel: 0, fackel: false, bhkw: 'betrieb', vGas: 0, vDiffus: 0, eKwh: 0, stillT: 0, gaswarn: false, gw: 0, lueft: 'grund', angemeldet: false, freigabe: null, gwg: { nr: 1, sicht: false, test: null, defekt: Math.random() < 0.35, aussortiert: false }, br: { ventil: 45 },
     alarme: {}, hist: [], histNext: 0, historie: [], bestellungen: [], warnT: {} };
   const V1 = G.g[0], V2 = G.g[1];
   if (ursache === 'saugklappe') V1.hs = 9;
@@ -243,7 +243,17 @@ function stepKurz(G, dt, log) {
   // ohne Absaugung entweicht Deponiegas diffus über die Oberfläche
   if (!run.length) { G.stillT += dt; G.vDiffus += PG.Q_POT * 0.6 * h; }
   // Gaswarnanlage im Raum (Entspannung ins Freie, aber Ablass/Undichtheit)
-  G.gw = approach(G.gw, G.g.some((x) => x.ent && (x.hs > 2 || x.hd > 2)) ? 8 : 0, 60, dt);
+  G.gw = approach(G.gw, G.g.some((x) => x.ent && (x.hs > 2 || x.hd > 2)) ? 14 : 0, 60, dt);
+  // Raumluftüberwachung (DGUV Regel 114-004, 5.3.3): Voralarm 10 % UEG → Zwangslüftung, Hauptalarm 20 % UEG → Verdichter aus
+  if (G.gw > 10 && G.lueft !== 'zwang') { G.lueft = 'zwang'; log && log('Gaswarnanlage Voralarm: Zwangslüftung Verdichterraum EIN', 'sys'); }
+  if (G.gw < 4 && G.lueft === 'zwang') { G.lueft = 'grund'; log && log('Gaswarnanlage: Konzentration unter Rückschaltwert, Zwangslüftung AUS (Grundlüftung)', 'sys'); }
+  if (G.gw > 20) G.g.forEach((x, i) => { if (x.run || !x.stoer) { x.stoer = 'Gaswarnanlage Hauptalarm'; x.run = false; } });
+  // Gasanalyse (DGUV Regel 114-004, 5.15.2): Förderung unterbrechen bei O₂ > 6 Vol-% oder CH₄ < 25 Vol-%
+  if (G.g.some((x) => x.run) && (G.o2 > 6 || G.ch4 < 25)) {
+    const grund = G.o2 > 6 ? `O₂ ${G.o2.toFixed(1).replace('.', ',')} Vol-% > 6 Vol-%` : `CH₄ ${G.ch4.toFixed(1).replace('.', ',')} Vol-% < 25 Vol-%`;
+    G.g.forEach((x) => { if (x.run) { x.stoer = 'Sicherheitsabschaltung Gasanalyse'; x.run = false; } });
+    log && log(`Sicherheitsabschaltung Gasförderung: ${grund} – Verdichter AUS`, 'sys');
+  }
 
   const al = (key, aktiv, text, klasse) => {
     const a = G.alarme[key];
@@ -257,7 +267,10 @@ function stepKurz(G, dt, log) {
   al('o2', G.o2 > 2.5, 'Deponiegas: QI 802 Sauerstoff hoch', G.o2 > 4 ? 'A' : 'W');
   al('aus', !run.length, 'Deponiegas: Gasabsaugung ausgefallen – kein Verdichter in Betrieb', 'A');
   al('bhkw', G.bhkw !== 'betrieb', 'Deponiegas: BHKW außer Betrieb', 'W');
-  al('gw', G.gw > 4, 'Deponiegas: Gaswarnanlage Verdichterraum Voralarm', 'A');
+  al('gw', G.gw > 10, 'Deponiegas: Gaswarnanlage Verdichterraum Voralarm (10 % UEG) – Zwangslüftung EIN', 'A');
+  al('gw2', G.gw > 20, 'Deponiegas: Gaswarnanlage Verdichterraum HAUPTALARM (20 % UEG) – Verdichter AUS', 'A');
+  al('ch4', G.g.some((x) => x.run) && G.ch4 < 30, 'Deponiegas: QI 801 Methangehalt niedrig (Voralarm 30 Vol-%)', 'W');
+  al('sab', G.g.some((x) => x.stoer === 'Sicherheitsabschaltung Gasanalyse'), 'Deponiegas: Sicherheitsabschaltung Gasanalyse (O₂ > 6 % / CH₄ < 25 %)', 'A');
   G.g.forEach((x, i) => {
     al(`fu${i}`, dauer(`fu${i}`, x.run && x.f >= PG.F_MAX - 0.3, 180), `Deponiegas: FU ${vName(i)} an Maximalfrequenz`, 'W');
     al(`td${i}`, x.run && x.td > PG.T_WARN, `Deponiegas: TI 8${i + 1}2 Druckgastemperatur ${vName(i)} hoch`, 'W');
@@ -306,6 +319,7 @@ export function einschaltversuch(G, i, log) {
 }
 export function setKlappe(G, i, seite, pos, log) {
   const x = G.g[i], k = seite === 's' ? 'hs' : 'hd', alt = x[k]; x[k] = clamp(pos, 0, 100);
+  if (x[k] > 2) { x.n2 = false; x.gasMess = null; }   // wieder mit Gas beaufschlagt
   log(`${vName(i)} ${seite === 's' ? 'Saugklappe HV 8' + (i + 1) + '1' : 'Druckklappe HV 8' + (i + 1) + '2'} ${Math.round(alt)} → ${Math.round(x[k])} % offen${x.run ? ' (Verdichter läuft)' : ''}`);
 }
 export function setEnt(G, i, auf, log) {
@@ -316,6 +330,8 @@ export function setEnt(G, i, auf, log) {
 export function quittieren(G, i, log) {
   const x = G.g[i]; if (!x.stoer) return 'Keine Störung anstehend.';
   if (/Kaltleiter/.test(x.stoer) && x.thermo > 90) { log(`${vName(i)} Quittieren versucht – Kaltleiter noch über Rückschalttemperatur`); return 'Quittieren nicht möglich: Der Motor ist noch zu warm (Kaltleiter).'; }
+  if (x.stoer === 'Sicherheitsabschaltung Gasanalyse' && (G.o2 > 3 || G.ch4 < 30)) { log(`${vName(i)} Quittieren versucht – Gasqualität noch nicht in Ordnung`); return 'Quittieren nicht möglich: O₂ noch über 3 Vol-% bzw. CH₄ unter 30 Vol-%. Erst die Ursache des Lufteinbruchs beseitigen.'; }
+  if (x.stoer === 'Gaswarnanlage Hauptalarm' && G.gw > 10) return 'Quittieren nicht möglich: Gaswarnanlage steht noch im Alarm.';
   log(`${vName(i)} Störung „${x.stoer}“ quittiert`); x.stoer = ''; x.msT = 0; return 'Störung quittiert.';
 }
 export function setMotorschutz(G, i, v, log) { const x = G.g[i], alt = x.ms; x.ms = clamp(v, 1, 20); log(`${vName(i)} Motorschutzschalter Einstellwert ${n1(alt)} → ${n1(x.ms)} A`); }
@@ -344,7 +360,78 @@ export function k1Ablassen(G, log) {
 export function k1Spuelen(G, log) { log('K1 Siphon über den Spülanschluss gespült'); if (G.ursache === 'kondensat') { G.k1gespuelt = true; return 'Siphon war verstopft (Schlamm) – gespült, Kondensat läuft wieder ab.'; } return 'Siphon frei.'; }
 export function siphonAuffuellen(G, log) { log(`K1 Siphon mit Wasser aufgefüllt (vorher ${G.siphon < 30 ? 'leer' : 'gefüllt'})`); const war = G.siphon < 30; G.siphon = 100; return war ? 'Siphon war leer – aufgefüllt, die Luftansaugung ist beendet.' : 'Siphon war gefüllt.'; }
 export function wsUnterbauen(G, log) { if (!G.ws.aktiv) return 'Die Leitung liegt auf allen Auflagern auf.'; if (G.ws.prov) return 'Bereits unterbaut.'; G.ws.prov = true; log('Hauptsammler an der abgesackten Stelle provisorisch unterbaut (angehoben)'); return 'Leitung angehoben und unterbaut – das Kondensat läuft jetzt zum Abscheider ab. Dauerhafte Instandsetzung erforderlich.'; }
-export function gaswarngeraet(G, log) { if (G.gaswarn) return 'Das Gaswarngerät ist bereits eingeschaltet – Anzeige oben rechts.'; G.gaswarn = true; log('Persönliches Gaswarngerät eingeschaltet und mitgeführt (Selbsttest i. O.)'); return 'Gaswarngerät eingeschaltet und am Kragen befestigt: CH₄ 0 % UEG, O₂ 20,9 %, H₂S 0 ppm. Die Anzeige bleibt oben rechts eingeblendet.'; }
+// Persönliches Gaswarngerät: Sichtkontrolle und Anzeigetest vor der Schicht (DGUV Information 213-057 / T 023)
+const gwgDefekt = (G) => G.gwg.defekt && G.gwg.nr === 1;
+export function gwgSicht(G, log) {
+  const g = G.gwg; g.sicht = true;
+  log(`Gaswarngerät Nr. ${g.nr}: Sichtkontrolle i. O. (Gehäuse unbeschädigt, Sensoröffnungen frei, Akku ${g.nr === 1 ? 86 : 94} %, Prüfplakette gültig)`);
+  return `Gerät Nr. ${g.nr}: Gehäuse und Clip unbeschädigt, Sensoröffnungen frei, Akku ${g.nr === 1 ? 86 : 94} %, Plakette Funktionskontrolle gültig.`;
+}
+export function gwgTest(G, log) {
+  const g = G.gwg;
+  if (G.gaswarn) return 'Das Gerät ist schon eingeschaltet und angelegt.';
+  if (gwgDefekt(G)) { g.test = false; log(`Gaswarngerät Nr. ${g.nr}: Anzeigetest mit Prüfgas NICHT bestanden (Prüfgas 50 % UEG CH₄ – Anzeige 29 % UEG, kein Alarm)`); return 'Anzeigetest NICHT bestanden: Prüfgas 50 % UEG Methan, das Gerät zeigt nur 29 % UEG an und löst keinen Alarm aus. Das Gerät darf nicht verwendet werden.'; }
+  g.test = true; log(`Gaswarngerät Nr. ${g.nr}: Anzeigetest mit Prüfgas bestanden (CH₄ 50 % UEG → 49 % UEG, O₂ 18,0 %, H₂S 25 ppm, CO 100 ppm, Alarme ausgelöst)`);
+  return 'Anzeigetest bestanden: alle Sensoren zeigen das Prüfgas innerhalb der Toleranz an, Alarme optisch, akustisch und per Vibration.';
+}
+export function gwgTausch(G, log) {
+  const g = G.gwg; if (G.gaswarn) return 'Das Gerät ist schon im Einsatz.';
+  if (g.nr > 1) return 'Gerät Nr. 2 ist bereits entnommen.';
+  g.aussortiert = g.test === false; log(`Gaswarngerät Nr. 1 ${g.test === false ? 'mit Vermerk „defekt – Anzeigetest nicht bestanden“ ins Sperrfach gelegt' : 'zurückgelegt'}, Gerät Nr. 2 entnommen`);
+  g.nr = 2; g.sicht = false; g.test = null; return 'Gerät Nr. 2 entnommen – Sichtkontrolle und Anzeigetest wiederholen.';
+}
+export function gwgMessFaktor(G) { return gwgDefekt(G) ? 0.58 : 1; }
+export function gaswarngeraet(G, log) {
+  if (G.gaswarn) return 'Das Gaswarngerät ist bereits eingeschaltet – Anzeige oben rechts.';
+  const g = G.gwg; G.gaswarn = true;
+  const ohne = [!g.sicht && 'Sichtkontrolle', g.test !== true && 'Anzeigetest'].filter(Boolean);
+  log(`Persönliches Gaswarngerät Nr. ${g.nr} eingeschaltet und mitgeführt${ohne.length ? ` – OHNE ${ohne.join(' und ')}${g.test === false ? ' (Gerät hatte den Anzeigetest nicht bestanden!)' : ''}` : ' (Sichtkontrolle und Anzeigetest i. O.)'}`);
+  return 'Gaswarngerät eingeschaltet und am Kragen befestigt: CH₄ 0 % UEG, O₂ 20,9 %, H₂S 0 ppm. Die Anzeige bleibt oben rechts eingeblendet.';
+}
+export function anmelden(G, an, log) {
+  if (G.angemeldet === an) return an ? 'Du bist bereits angemeldet.' : 'Du bist nicht angemeldet.';
+  G.angemeldet = an;
+  log(an ? 'Per Ex-Funkgerät bei der Leitwarte angemeldet: Arbeiten in der Gasverdichterstation (Alleinarbeit, Rückmeldung alle 30 min)' : 'Per Ex-Funkgerät bei der Leitwarte abgemeldet: Arbeiten in der Gasverdichterstation beendet');
+  return an ? 'Leitwarte: „Verstanden, Anmeldung Gasverdichterstation. Melde dich spätestens in 30 Minuten wieder.“' : 'Leitwarte: „Abmeldung verstanden.“';
+}
+// Vorbereitung zum Öffnen gasführender Teile (TRBS 1112 Teil 1): spülen und Gasfreiheit messen
+export function n2Spuelen(G, i, log) {
+  const x = G.g[i];
+  if (x.hs > 2 || x.hd > 2) return 'Erst Saug- und Druckklappe schließen – sonst wird ins Netz gespült.';
+  if (!x.ent) return 'Erst das Entspannungsventil öffnen: Das Spülgas muss über die Abblaseleitung abströmen.';
+  x.n2 = true; log(`${vName(i)} mit Stickstoff gespült (N₂-Flasche am Spülanschluss, Abströmen über die Abblaseleitung, 5-faches Volumen)`);
+  return 'Gebläsestufe und Rohrstücke bis zu den Klappen mit Stickstoff gespült – das Deponiegas ist über die Abblaseleitung verdrängt.';
+}
+export function gasfreiMessen(G, i, log) {
+  const x = G.g[i];
+  if (!G.gaswarn) return 'Dafür brauchst du ein eingeschaltetes Gaswarngerät mit Pumpe/Schlauch.';
+  if (x.hs > 2 || x.hd > 2 || !x.ent) { log(`${vName(i)} Gasmessung am Spülanschluss: Verdichter nicht abgesperrt/entspannt – Messung nicht aussagefähig`); return 'Der Verdichter ist nicht abgesperrt und entspannt – eine Messung ist so nicht aussagefähig.'; }
+  const f = gwgMessFaktor(G);
+  const r = x.n2 ? { ch4: Math.round(3 * f), o2: 0.6 } : { ch4: null, o2: 0.4 };
+  x.gasMess = { ...r, t: G.t };
+  log(`${vName(i)} Gasmessung am Spülanschluss: CH₄ ${r.ch4 === null ? '> 100 % UEG (Messbereich überschritten)' : r.ch4 + ' % UEG'}, O₂ ${String(r.o2).replace('.', ',')} Vol-%`);
+  return r.ch4 === null ? 'CH₄ über 100 % UEG (Messbereichsüberschreitung) – im Gehäuse steht noch Deponiegas. So darf nicht geöffnet werden.' : `CH₄ ${r.ch4} % UEG, O₂ ${String(r.o2).replace('.', ',')} Vol-% – gasfrei, aber inertisiert: Beim Öffnen auf Sauerstoffmangel achten, Raum belüften, Gaswarngerät tragen.`;
+}
+export const FREIGABE_PUNKTE = [
+  ['frei', 'V1 elektrisch freigeschaltet, mit Vorhängeschloss gegen Wiedereinschalten gesichert, Wirksamkeit geprüft'],
+  ['abgesperrt', 'Saugklappe HV 811 und Druckklappe HV 812 geschlossen'],
+  ['entspannt', 'Über die Abblaseleitung entspannt (Entspannungsventil offen)'],
+  ['gespuelt', 'Mit Stickstoff gespült'],
+  ['gemessen', 'Gasfreiheit am Spülanschluss gemessen (Werte unten)'],
+  ['reserve', 'Reserve V2 fördert, Gasabsaugung gesichert'],
+  ['zuend', 'Keine Arbeiten mit Zündgefahr (Schleifen, Schweißen, Trennen) – nur funkenarmes Werkzeug; Heißarbeiten nur mit gesondertem Erlaubnisschein'],
+  ['ueberbr', 'Vor dem Trennen von Flanschen metallisch überbrücken (Potentialausgleich)'],
+  ['ueberw', 'Während der Arbeiten kontinuierlich mit tragbarem Gaswarngerät überwachen; bei Alarm Arbeit einstellen, Raum verlassen'],
+];
+export function freigabeIst(G) {
+  const x = G.g[0], m = x.gasMess;
+  return { frei: !x.rep && x.schloss, abgesperrt: x.hs <= 2 && x.hd <= 2, entspannt: !!x.ent, gespuelt: !!x.n2, gemessen: !!(m && m.ch4 !== null && m.ch4 < 10), reserve: G.g[1].run, zuend: true, ueberbr: true, ueberw: true };
+}
+export function freigabeAusstellen(G, e, log) {
+  G.freigabe = { ...e, t: G.t, ist: freigabeIst(G), gasMess: G.g[0].gasMess ? { ...G.g[0].gasMess } : null };
+  const n = FREIGABE_PUNKTE.filter(([k]) => e[k]).length;
+  log(`ARBEITSFREIGABE (Erlaubnisschein) V1 ausgestellt: ${e.arbeit || '–'} · Ausführende: ${e.firma || '–'} · ${n}/${FREIGABE_PUNKTE.length} Maßnahmen bestätigt · Messung CH₄ ${e.ch4 || '–'} % UEG, O₂ ${e.o2 || '–'} Vol-% · gültig bis ${e.bis || '–'}`, 'meldung');
+}
 
 // Messungen und Sinneswahrnehmungen (Ergebnis ins Protokoll)
 export function messung(G, i, art, log) {
