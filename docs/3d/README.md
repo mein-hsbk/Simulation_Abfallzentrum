@@ -50,3 +50,30 @@ Wartung geschlossen. Ablauf: Diagnose → vor Ort beheben oder V2 übernehmen, V
 (erst Druck-, dann Saugseite), entspannen, mit N₂ spülen, Gasfreiheit messen, **Arbeitsfreigabe** → **Bestellanforderung** (`js/bestellung.js`) aus einem Katalog mit bewusst
 ungeeigneten Artikeln (ohne Ex-Schutz, 3G, T1, nicht leitfähige Riemen, Fremdfilter, falscher Werkstoff) mit Typ,
 Serien-Nr. und Anforderungen → Meldung. Missionsbericht mit Prüfschritten, Bestellungen, Diagrammen und PDF (`js/bericht.js`).
+
+## Begehung als Stationenlernen (`js/stationen.js`)
+
+Missionskarte „Begehung der Gasverdichterstation (Stationenlernen)“, Pflicht vor den Störungsmissionen. Acht Stationen in
+fester Reihenfolge: 1 Zugang und Sicherheit · 2 Gasbrunnen GB 1.03 · 3 GS 1 und Hauptsammler · 4 Saugseite · 5 Verdichter V1 ·
+6 Steuerung · 7 Reserve V2 und sicheres Freischalten · 8 Gasanalyse und Verwertung. Je Station Aufgaben im Panel links
+(Werte ablesen/messen, Handlungen in der Anlage, Fragen zu Infoblatt, Datenblatt und Betriebsanleitung); geprüft wird gegen
+die laufende Simulation. Instrumente und Schnellsprünge späterer Stationen sind gesperrt („Gehen Sie erst zu Station …“).
+In der Begehung ist Gaswarngerät Nr. 1 immer defekt; Eingriffe (Klappen, K1, Bestellung …) sind gesperrt, Freischalten
+von V1 in Station 7 ist erlaubt. Nach zwei Fehlversuchen erscheint je Aufgabe ein Tipp (Ort bzw. Material).
+
+Fortschritt: im Browser (localStorage) und als Code je Station (`S3-K7QF`, abhängig vom Gruppennamen) für den Wechsel an
+einen anderen Rechner. Abschluss: Begehungsprotokoll als PDF und Freischaltcode `S8-…`; damit laufen die Störungsmissionen
+mit Bericht. Lehrkraft: Gruppenname „Lehrkraft“, Code **S8-YTU3** (unter „Missionen“ → Freischaltcode eingeben).
+
+## Befund und Erkundungsmodus (`js/befund.js`)
+
+In allen Störungsmissionen wird erst ein **Befund** an die Leitwarte gemeldet (Button „🩺 Befund“): Ursache plus zwei Belege
+(Messstelle, Ist-Wert, Normalwert). Geprüft wird, ob die Messstellen die Ursache belegen bzw. andere ausschließen, ob Ist-
+und Normalwert stimmen und ob die Ursache zutrifft. Vorher sind Eingriffe gesperrt (`eingriffGesperrt` in `anlage-sim.js`;
+Klappen der Reserve V2 ausgenommen). Zutritt zum Verdichterraum erst nach Anmeldung, Anmeldung nur mit geprüftem,
+eingeschaltetem Gaswarngerät.
+
+- Mit abgeschlossener Begehung: zwei Befundversuche, danach Missionsbericht wie bisher.
+- Ohne Begehung (**Erkundungsmodus**): ein Befundversuch, kein Bericht, keine Ursache. Scheitern (Befund nicht schlüssig,
+  Anmeldung ohne geprüftes Gerät oder „Beenden“) zeigt nur: „Machen Sie sich zunächst mit der Anlage vertraut. Führen Sie
+  dazu die Begehung durch.“

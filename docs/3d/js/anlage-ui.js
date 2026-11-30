@@ -8,7 +8,7 @@ const $ = (id) => document.getElementById(id);
 const WAHL = { hand: 'HAND', '0': '0', auto: 'AUTO' };
 
 export function initAnlageUI() {
-  const ui = { erklaer: true, overlays: ['detail', 'meld'] };
+  const ui = { erklaer: true, overlays: ['detail', 'meld'], zugang: null };
 
   let toastT;
   ui.toast = (m) => { const t = $('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => (t.style.display = 'none'), 4200); };
@@ -18,6 +18,7 @@ export function initAnlageUI() {
   ui.detail = detail;
   ui.openDetail = (id, msg) => {
     if (!id) { if (msg) ui.toast(msg); return; }
+    if (ui.zugang) { const m = ui.zugang(id); if (m) { ui.toast(m); return; } }
     const it = insts[id]; detail.id = id;
     $('dTitle').textContent = it.tag; $('dName').textContent = it.name;
     $('dInfo').textContent = it.info; $('dInfo').style.display = ui.erklaer ? '' : 'none';
@@ -29,6 +30,7 @@ export function initAnlageUI() {
   };
   function renderActions() {
     const it = insts[detail.id], box = $('dAct'); box.innerHTML = '';
+    if (!it) return;
     const nach = () => { renderActions(); (it.detail || it.draw)(detail.ctx, dcv.width, dcv.height); };
     (it.actions ? it.actions() : []).forEach((a) => {
       if (a.typ === 'titel') { const d = document.createElement('div'); d.className = 'actT'; d.textContent = a.label; box.appendChild(d); return; }

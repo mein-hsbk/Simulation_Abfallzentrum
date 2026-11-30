@@ -130,6 +130,32 @@
   .rp details{margin-top:12px;font-size:12.5px;color:#dfe6e9}.rp details p{line-height:1.5}
   .rpBtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;position:sticky;bottom:-14px;background:#16213e;padding:10px 0}
   .kz{font-size:13px;color:#ffeaa7;background:#0f3460;padding:8px 10px;border-radius:6px}
+  /* Begehung als Stationenlernen, Befund */
+  #stPanel{position:fixed;left:8px;top:calc(env(safe-area-inset-top) + 92px);width:min(380px,calc(100% - 16px));max-height:calc(100% - 210px);overflow:auto;background:#0f1b30f5;border:1px solid #fdcb6e;border-radius:10px;padding:8px 10px;display:none;z-index:3;box-sizing:border-box;font-size:13px}
+  #stPanel .stH{display:flex;gap:8px;align-items:center;justify-content:space-between;color:#ffeaa7;font-size:13.5px}
+  #stPanel .stH .btn{padding:2px 9px}
+  #stPanel .stOrt{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}#stPanel .stOrt .btn{font-size:12px;padding:4px 8px}
+  #stPanel .stMat{color:#81ecec;font-size:12px;margin-bottom:4px}
+  #stPanel ol{margin:4px 0;padding-left:20px}#stPanel li{margin:6px 0;line-height:1.35;color:#dfe6e9}
+  #stPanel li.ok{color:#55efc4}#stPanel li.no{color:#ff9f9f}
+  #stPanel li select{display:block;width:100%;margin-top:3px;font-size:13px;padding:4px;border-radius:5px;background:#0f3460;color:#fff;border:1px solid #2d4a7a}
+  #stPanel .stIn{display:flex;gap:5px;align-items:center;margin-top:3px;color:#b2bec3}
+  #stPanel .stIn input{width:110px;font-size:14px;padding:4px 6px;border-radius:5px;border:1px solid #2d4a7a;background:#0b1424;color:#fff}
+  #stPanel li.ok input,#stPanel li.ok select{border-color:#00b894}#stPanel li.no input,#stPanel li.no select{border-color:#d63031}
+  #stPanel .stChk{display:inline-block;width:16px;color:#ffeaa7}
+  #stPanel .stHilfe{color:#fdcb6e;font-size:12px;margin-top:2px}
+  #stPanel .stBtns{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}#stPanel .stFort{color:#b2bec3;font-size:12px}
+  .stNo{background:#3d1f24;border:1px solid #d63031;border-radius:6px;padding:6px 8px;margin-top:8px;color:#ffd1d1;font-size:13px}
+  #stPanel .stCode{font-family:monospace;font-size:17px;color:#ffeaa7;letter-spacing:1px}#stPanel .stKlein{color:#b2bec3;font-size:12px}
+  body.walking #stPanel{max-height:calc(100% - 250px)}
+  #misStatus .msOk,#misStatus .msNo{border-radius:8px;padding:8px 10px;margin:4px 0 10px;font-size:13px}
+  #misStatus .msOk{background:#123a2c;border:1px solid #00b894;color:#c8f7e1}#misStatus .msNo{background:#3a2f12;border:1px solid #fdcb6e;color:#ffeaa7}
+  #misStatus summary{cursor:pointer;margin-top:6px;color:#dfe6e9}
+  .msCode{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.msCode input{flex:1;min-width:120px;font-size:14px;padding:6px;border-radius:6px;border:1px solid #2d4a7a;background:#0b1424;color:#fff}
+  .befRow{display:grid;grid-template-columns:1fr 90px 90px;gap:6px}.befRow input{width:100%;box-sizing:border-box;font-size:15px;padding:7px;border-radius:6px;border:1px solid #2d4a7a;background:#0b1424;color:#fff}
+  .befRow select{font-size:14px !important}
+  #stStart input{width:100%;box-sizing:border-box;font-size:15px;padding:8px;border-radius:6px;border:1px solid #2d4a7a;background:#0b1424;color:#fff}
+  #stStart hr{border:0;border-top:1px solid #2d4a7a;margin:12px 0}
   body.exam #walkSt,body.exam #labels{display:none !important}
   @media (max-width:600px){#bMis .t{display:none}}
   .card input[type=text],.card input[type=number],.card textarea{width:100%;box-sizing:border-box;font-size:16px;padding:7px 8px;border-radius:6px;background:#0f3460;color:#fff;border:1px solid #2d4a7a}
@@ -208,6 +234,7 @@
 </div></div>
 <div class="ov" id="mis"><div class="card wide">
   <div style="display:flex;align-items:flex-start;gap:8px"><div style="flex:1"><h2>🎯 Missionen</h2><div class="sub">Vorbereitete Störungen an der Deponiegas-Verdichterstation. Start vor der Station, danach Begehung im Ex-Bereich. Ein Start setzt Simulation und Protokoll zurück.</div></div><button class="btn" id="misClose" aria-label="Schließen">×</button></div>
+  <div id="misStatus"></div>
   <div id="misList"></div>
   <div class="misOpt"><label for="spSel">Zeitraffer</label>
   <select id="spSel"><option value="1">×1 (Echtzeit)</option><option value="5">×5</option><option value="10">×10</option><option value="60">×60 (1 s = 1 min)</option></select>
@@ -225,7 +252,7 @@
   <div id="auswBody"></div>
   <div class="rpBtns"><button class="btn on" id="auswPDF">⬇ Bericht als PDF</button><button class="btn" id="auswCopy">Text kopieren</button><span style="flex:1"></span><button class="btn" id="auswNeu">Neue Mission</button></div>
 </div></div>
-<div id="misBar"><span>🎯 <b id="misName"></b> · <span id="misTime">00:00</span></span><button class="btn" id="bAuftrag">Auftrag</button><button class="btn" id="bEnde">Beenden</button></div>
+<div id="misBar"><span>🎯 <b id="misName"></b> · <span id="misTime">00:00</span></span><button class="btn" id="bAuftrag">Auftrag</button><button class="btn" id="bBefund" style="display:none">🩺 Befund</button><button class="btn" id="bEnde">Beenden</button></div>
 <div id="toast"></div>
 <div id="gwHud"></div>
 <div class="ov" id="qs"><div class="card qsCard">
@@ -932,7 +959,8 @@ const spinGV = [];
 // Begehbare Gasverdichterstation mit Vor-Ort-Instrumenten und Simulation → js/gas-szene.js
 const fui = initAnlageUI();
 const gvs = buildGasstation(scene, { box, M, std }, INT, { toast: (m) => fui.toast(m), getCam: () => camera.position, ground: (x, z) => H(x, z),
-  querschnitt: () => qs.open(), goTo: (k) => walk.goTo(k), freigabe: () => frg.open(), openDetail: (id) => fui.openDetail(id) });
+  querschnitt: () => { logA('Querschnitt Deponie angesehen', 'blick'); qs.open(); }, goTo: (k) => walk.goTo(k), freigabe: () => frg.open(), openDetail: (id) => fui.openDetail(id),
+  anmeldePruefung: () => (fui.anmeldePruefung ? fui.anmeldePruefung() : null) });
 const qs = initQuerschnitt(fui);
 const frg = initFreigabe(fui);
 initBestellung(fui);

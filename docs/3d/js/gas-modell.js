@@ -292,6 +292,7 @@ export function setupGas(karte, opt = {}) {
     falle = karte !== 'G4' && (opt.falle ?? Math.random() < 0.35);
   }
   const G = createGas(karte, ursache, falle);
+  if (opt.gwgDefekt != null) G.gwg.defekt = !!opt.gwgDefekt;
   G.t = 6 * 3600; G.histNext = G.t;
   for (let i = 0; i < 2 * 3600 / 10; i++) stepGas(G, 10);
   G.alarme = {}; G.eKwh = 0; G.vGas = 0; G.vDiffus = 0; G.stillT = 0; G.warnT = {};
@@ -465,10 +466,10 @@ export function messung(G, i, art, log) {
   }
   if (art === 'sicht') {
     const t = [];
-    if (x.oel < 30) t.push('Ölstand im Schauglas unter MIN');
+    t.push(`Ölstand im Schauglas ca. ${Math.round(x.oel)} %${x.oel < 30 ? ' (unter MIN)' : ''}`);
     if (u === 'luefter') t.push('Lüfterhaube: Bruchstücke des Lüfterrads, Schleifspuren');
     if (u === 'lager') t.push('Ölschauglas: Öl dunkel mit feinem Metallabrieb');
-    if (!t.length) t.push('keine Auffälligkeiten an Gebläsestufe und Motor');
+    if (t.length === 1) t.push('sonst keine Auffälligkeiten an Gebläsestufe und Motor');
     const s = t.join('; '); log(`${n} Sichtprüfung: ${s}`, 'messung'); return s.charAt(0).toUpperCase() + s.slice(1) + '.';
   }
   if (art === 'riemen') {
