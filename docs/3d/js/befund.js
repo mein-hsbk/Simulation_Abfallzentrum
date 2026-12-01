@@ -29,7 +29,7 @@ export const MESS = {
   iso: { t: 'Isolationswiderstand Motor V1', e: 'MΩ', n: 240, tn: 150, ist: () => { const m = letzte(/^V1 Isolationswiderstand .*: ([\d,]+) MΩ/); return m ? num(m[1]) : null; }, ti: (v) => Math.max(0.2, v * 0.1) },
   ms: { t: 'Einstellwert Motorschutz V1', e: 'A', n: PG.I_NENN, tn: 0.2, ist: () => V1().ms, ti: 0.2 },
   o2: { t: 'O₂ Gasanalyse QI 802', e: 'Vol.-%', n: 0.4, tn: 0.3, ist: () => G().o2, ti: (v) => Math.max(0.4, v * 0.15) },
-  gef: { t: 'Gefälle Hauptsammler', e: '%', n: 1.5, tn: 0.5, mitVz: true, ist: () => { const m = letzte(/^Hauptsammler Gefälle geprüft: .*?(−?[\d,]+) %/); return m ? num(m[1]) : null; }, ti: 0.6 },
+  gef: { t: 'Gefälle Hauptsammler', e: '%', n: 3, tn: 1, mitVz: true, ist: () => { const m = letzte(/^Hauptsammler Gefälle geprüft: .*?(−?[\d,]+) %/); return m ? num(m[1]) : null; }, ti: 0.6 },
 };
 // je Ursache: ABW = Messstellen, deren Abweichung die Ursache belegt (mind. eine nötig); NORM = Messstellen,
 // deren Normalwert andere Ursachen ausschließt

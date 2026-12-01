@@ -361,14 +361,14 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
 
   // ---------------------------------------------------------------- Hauptsammler außen, Fackel, BHKW
   makeInst('gv_ws', { name: 'Hauptsammler PE d 250 (Zulauf zur Station)', tag: 'Hauptsammler', pos: [181.6, 1.95, -39.7], size: 0.36, aspect: 0.45, res: 256,
-    info: 'Oberirdisch auf Auflagern verlegter Hauptsammler aus der Ringleitung. Er muss mit Gefälle (≥ 1 %) zum Kondensatabscheider der Station verlegt sein, damit Kondensat abläuft. Sackt ein Auflager ab, sammelt sich Kondensat in der Senke (Wassersack) und das Gas blubbert stoßweise hindurch.',
+    info: 'Oberirdisch auf Auflagern verlegter Hauptsammler aus der Ringleitung. Er muss mit Gefälle (mindestens 2 %) zum Kondensatabscheider der Station verlegt sein, damit Kondensat abläuft. Sackt ein Auflager ab, sammelt sich Kondensat in der Senke (Wassersack) und das Gas blubbert stoßweise hindurch.',
     draw: plate('Deponiegas', '#f6e58d'),
     detail: (ctx, W, Hc) => {
       const g = G(), sack = g.ws.aktiv && !g.ws.prov;
       senses(ctx, W, Hc, 'Hauptsammler zwischen Rohrbrücke und Station', sack ? ['Die Leitung hängt zwischen zwei Auflagern sichtbar durch,', 'das mittlere Auflager ist abgesackt und schief.', 'Gluckern und stoßweises Rauschen in der Leitung.'] : g.ws.prov ? ['Leitung provisorisch mit Kantholz unterbaut,', 'Gefälle zur Station wiederhergestellt.', 'Kein Gluckern mehr.'] : ['Leitung liegt auf allen Auflagern auf,', 'gleichmäßiges Gefälle zur Station.', 'Strömungsgeräusch unauffällig.'], true);
     },
     actions: () => [
-      { label: 'Gefälle prüfen (Wasserwaage / Schlauchwaage)', fn: () => { const g = G(), sack = g.ws.aktiv && !g.ws.prov; const t = sack ? 'Gegengefälle ca. −2 % von der Station weg, Senke von ca. 60 cm zwischen den Auflagern.' : 'Gleichmäßiges Gefälle ca. 1,5 % zur Station.'; logA(`Hauptsammler Gefälle geprüft: ${t}`, 'messung'); toast(t); } },
+      { label: 'Gefälle prüfen (Wasserwaage / Schlauchwaage)', fn: () => { const g = G(), sack = g.ws.aktiv && !g.ws.prov; const t = sack ? 'Gegengefälle ca. −2 % von der Station weg, Senke von ca. 60 cm zwischen den Auflagern.' : 'Gleichmäßiges Gefälle ca. 3 % zur Station.'; logA(`Hauptsammler Gefälle geprüft: ${t}`, 'messung'); toast(t); } },
       { label: 'Leitung abhören', fn: () => { const g = G(), sack = g.ws.aktiv && !g.ws.prov; const t = sack ? 'Gluckern, stoßweises Rauschen im Takt der Druckschwankungen.' : 'Gleichmäßiges Strömungsrauschen.'; logA(`Hauptsammler abgehört: ${t}`, 'messung'); toast(t); } },
       { label: 'Leitung provisorisch unterbauen (anheben)', fn: E('ws', 0, () => toast(wsUnterbauen(G(), logA))) },
     ] });
