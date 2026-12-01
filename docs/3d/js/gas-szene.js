@@ -6,7 +6,7 @@ import { PG, GEB, MOT, RIEMEN, EXZONEN, vName, setWahl, setRep, setSchloss, eins
   riemenschutz, nachspannen, oelNachfuellen, k1Ablassen, k1Spuelen, siphonAuffuellen, wsUnterbauen, gaswarngeraet, gwgSicht, gwgTest, gwgTausch, gwgMessFaktor, anmelden, n2Spuelen, gasfreiMessen, messung, BRUNNEN, brunnenWerte, setBrunnenVentil } from './gas-modell.js';
 import { insts } from './instrumente.js';
 import { sim, logA, eingriffGesperrt } from './anlage-sim.js';
-import { f1, f0, noise, gauge, lcd, lamp, plate, senses, makeInstFactory } from './instrumente.js';
+import { f1, f0, noise, gauge, lcd, lamp, plate, senses, makeInstFactory, umbrechen, passend } from './instrumente.js';
 
 const WAHL = { hand: 'HAND', '0': '0', auto: 'AUTO' };
 const G = () => sim.G;
@@ -184,7 +184,7 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
       const lauf = g.g.some((x) => x.run), voll = g.k1 > 85, siph = g.siphon < 30;
       ['Schauglas Kondensatabscheider K1', `Kondensatstand: ${voll ? 'über MAX – Kondensat steht im Gasweg' : g.k1 > 60 ? 'erhöht' : 'normal'}`,
         `Siphon/Tauchtasse: ${siph ? 'kein Sperrwasser sichtbar, Luft blubbert ein' : voll && g.ursache === 'kondensat' && !g.k1gespuelt ? 'kein Ablauf, Schlamm in der Tasse' : 'Sperrwasser vorhanden, Ablauf tropft'}`,
-        voll ? 'Gurgelndes Geräusch im Abscheider.' : '', '', `Absaugung: ${lauf ? 'läuft (Unterdruck!)' : 'steht'}`].forEach((t, k) => ctx.fillText(t, W * 0.33, Hc * (0.1 + k * 0.1)));
+        voll ? 'Gurgelndes Geräusch im Abscheider.' : '', `Absaugung: ${lauf ? 'läuft (Unterdruck!)' : 'steht'}`].filter(Boolean).reduce((y, t, k) => { const zl = umbrechen(ctx, [t], W * 0.62); zl.forEach((z, j) => ctx.fillText(z, W * 0.33, y + j * W * 0.05)); return y + zl.length * W * 0.05 + (k === 0 ? W * 0.03 : W * 0.02); }, Hc * 0.1);
     },
     actions: () => [
       { label: 'Kondensat über den Ablasshahn ablassen', fn: E('k1', 0, () => toast(k1Ablassen(G(), logA))) },
@@ -226,8 +226,8 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
       detail: (ctx, W, Hc) => {
         ctx.fillStyle = '#c8ccd0'; ctx.fillRect(0, 0, W, Hc); ctx.strokeStyle = '#555'; ctx.lineWidth = 6; ctx.strokeRect(8, 8, W - 16, Hc - 16);
         ctx.fillStyle = '#111'; ctx.font = `bold ${W * 0.045}px Arial`; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(GEB.hersteller, W * 0.06, Hc * 0.07);
-        ctx.font = `${W * 0.037}px monospace`;
-        [`Typ        ${GEB.typ}`, `Serien-Nr. ${GEB.snr[i]}   Baujahr ${GEB.bj}`, `Volumen    ${GEB.vol}`, `Druck      ${GEB.dp}`, `ATEX       ${GEB.atex}`, `Schmierung ${GEB.oel}`].forEach((t, k) => ctx.fillText(t, W * 0.06, Hc * (0.22 + k * 0.11)));
+        const tz = [`Typ        ${GEB.typ}`, `Serien-Nr. ${GEB.snr[i]}   Baujahr ${GEB.bj}`, `Volumen    ${GEB.vol}`, `Druck      ${GEB.dp}`, `ATEX       ${GEB.atex}`, `Schmierung ${GEB.oel}`];
+        passend(ctx, tz, W * 0.88, W * 0.037, 'monospace'); tz.forEach((t, k) => ctx.fillText(t, W * 0.06, Hc * (0.22 + k * 0.11)));
         ctx.fillStyle = '#f5c400'; ctx.fillRect(W * 0.8, Hc * 0.06, W * 0.12, W * 0.1); ctx.fillStyle = '#111'; ctx.font = `bold ${W * 0.05}px Arial`; ctx.fillText('Ex', W * 0.815, Hc * 0.08);
       } });
     makeInst(`gv_oel${i}`, { name: `Ölschauglas Gebläsestufe ${nr}`, tag: `Öl ${nr}`, pos: [X(1.72), 0.42, z0 + s * 0.32], rotY: ry, size: 0.1, round: true, res: 128,
@@ -337,8 +337,9 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
       ctx.fillStyle = '#ffeaa7'; ctx.font = `bold ${W * 0.034}px Arial`; ctx.fillText('Störungsspeicher', W * 0.05, Hc * 0.49);
       ctx.fillStyle = '#dfe6e9'; ctx.font = `${W * 0.028}px Arial`;
       const al = Object.values(g.alarme).filter((a) => a.klasse !== 'M').sort((a, b) => b.kommt - a.kommt).slice(0, 4).map((a) => `${a.aktiv ? '● ' : '○ '}${a.text.replace('Deponiegas: ', '')}`);
-      [...al, ...g.historie].slice(0, 6).forEach((t, k) => ctx.fillText(t, W * 0.05, Hc * (0.56 + k * 0.058)));
-      ctx.fillStyle = '#81ecec'; ctx.font = `${W * 0.027}px Arial`; ctx.fillText('Betriebsanweisung: Motorschutz = Bemessungsstrom laut Typenschild · Unterdruck −35 mbar', W * 0.05, Hc * 0.93);
+      let ys = Hc * 0.56;
+      for (const t of [...al, ...g.historie].slice(0, 6)) { const zl = umbrechen(ctx, [t], W * 0.9); if (ys + zl.length * Hc * 0.05 > Hc * 0.86) break; zl.forEach((z, j) => ctx.fillText(z, W * 0.05 + (j ? W * 0.03 : 0), ys + j * Hc * 0.05)); ys += zl.length * Hc * 0.05 + Hc * 0.008; }
+      ctx.fillStyle = '#81ecec'; passend(ctx, ['Betriebsanweisung: Motorschutz = Bemessungsstrom laut Typenschild · Unterdruck −35 mbar'], W * 0.9, W * 0.027); ctx.fillText('Betriebsanweisung: Motorschutz = Bemessungsstrom laut Typenschild · Unterdruck −35 mbar', W * 0.05, Hc * 0.92);
     },
     actions: () => [
       { typ: 'titel', label: 'Motorschutzschalter (Einstellwert)' },
