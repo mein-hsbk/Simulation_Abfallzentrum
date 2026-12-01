@@ -28,14 +28,38 @@ export function gauge(ctx, W, o) {
   ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill();
 }
 // Digitalanzeige mit Rahmen
+// Zeilen auf eine Breite umbrechen (Wörter bleiben ganz)
+export function umbrechen(ctx, lines, breite) {
+  const out = [];
+  for (const l of lines) {
+    const obj = typeof l === 'object' && l !== null, t = String(obj ? l.t : l), c = obj ? l.c : null;
+    if (ctx.measureText(t).width <= breite) { out.push(obj ? { t, c } : t); continue; }
+    let z = '';
+    for (const w of t.split(' ')) { const v = z ? z + ' ' + w : w; if (ctx.measureText(v).width > breite && z) { out.push(obj ? { t: z, c } : z); z = w; } else z = v; }
+    out.push(obj ? { t: z, c } : z);
+  }
+  return out;
+}
+// Schriftgröße so wählen, dass die breiteste Zeile in maxW passt
+export function passend(ctx, lines, maxW, size, fam = 'Arial', bold = '') { let f = size; ctx.font = `${bold}${f}px ${fam}`; const w = Math.max(...lines.map((t) => ctx.measureText(String(t)).width)); if (w > maxW) f *= maxW / w; ctx.font = `${bold}${f}px ${fam}`; return f; }
+// Zeilen untereinander schreiben, zu lange Zeilen umbrechen (Folgezeilen eingerückt); stoppt bei maxY
+export function textZeilen(ctx, lines, x, y, lh, maxW, maxY = Infinity) {
+  for (const l of lines) {
+    const zl = l ? umbrechen(ctx, [l], maxW) : [''];
+    for (let j = 0; j < zl.length; j++) { if (y + lh * 0.8 > maxY) return y; ctx.fillText(zl[j], x + (j ? lh * 0.6 : 0), y); y += lh; }
+  }
+  return y;
+}
 export function lcd(ctx, W, H, title, lines, o = {}) {
   ctx.fillStyle = o.frame || '#d0d3d4'; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = '#2d3436'; ctx.font = `bold ${W * 0.055}px Arial`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-  ctx.fillText(title, W * 0.06, H * 0.04);
-  const x0 = W * 0.06, y0 = H * 0.16, w = W * 0.88, h = H * (o.lcdH || 0.62), fs = o.fs || 0.058;
+  ctx.fillText(title, W * 0.06, H * 0.04, W * 0.88);
+  const x0 = W * 0.06, y0 = H * 0.16, w = W * 0.88, h = H * (o.lcdH || 0.62);
   ctx.fillStyle = o.bg || '#0d2310'; ctx.fillRect(x0, y0, w, h);
-  ctx.font = `${W * fs}px monospace`;
-  lines.forEach((l, i) => { ctx.fillStyle = typeof l === 'object' ? l.c : (o.fg || '#7CFC9a'); ctx.fillText(typeof l === 'object' ? l.t : l, x0 + w * 0.04, y0 + h * 0.06 + i * W * fs * 1.35); });
+  // Schrift so wählen, dass alle Zeilen (ggf. umgebrochen) in das Anzeigefeld passen
+  let fs = o.fs || 0.058, zl;
+  for (let k = 0; k < 12; k++) { ctx.font = `${W * fs}px monospace`; zl = umbrechen(ctx, lines, w * 0.92); if (h * 0.06 + zl.length * W * fs * 1.35 <= h * 1.02 || fs < 0.03) break; fs *= 0.92; }
+  zl.forEach((l, i) => { ctx.fillStyle = typeof l === 'object' ? l.c : (o.fg || '#7CFC9a'); ctx.fillText(typeof l === 'object' ? l.t : l, x0 + w * 0.04, y0 + h * 0.06 + i * W * fs * 1.35, w * 0.92); });
 }
 export function lamp(ctx, x, y, r, col, on, label, W) {
   ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(x, y, r * 1.2, 0, 7); ctx.fill();
@@ -43,17 +67,31 @@ export function lamp(ctx, x, y, r, col, on, label, W) {
   if (on) { ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.3, r * 0.35, 0, 7); ctx.fill(); }
   ctx.fillStyle = '#2d3436'; ctx.font = `${W * 0.045}px Arial`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(label, x, y + r * 1.5);
 }
+// Schild: erste Zeile groß, weitere Zeilen kleiner (Trennung mit \n); Schrift passt sich der Breite an
 export function plate(text, bg = '#ecf0f1') {
-  return (ctx, W, H) => { ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#111'; ctx.font = `bold ${W * 0.2}px Arial`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, W / 2, H / 2); };
+  return (ctx, W, H) => {
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    const z = String(text).split('\n'), gross = [0.2, 0.13, 0.11];
+    const gr = z.map((t, i) => { let f = W * (gross[i] || 0.11); ctx.font = `${i ? '' : 'bold '}${f}px Arial`; const w = ctx.measureText(t).width; if (w > W * 0.9) f *= (W * 0.9) / w; return Math.min(f, H * (z.length > 1 ? 0.36 : 0.6)); });
+    let y = (H - gr.reduce((a, f) => a + f * 1.15, 0)) / 2;
+    ctx.fillStyle = '#111'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    z.forEach((t, i) => { ctx.font = `${i ? '' : 'bold '}${gr[i]}px Arial`; ctx.fillText(t, W / 2, y + gr[i] * 0.07); y += gr[i] * 1.15; });
+  };
 }
 // Textuelle Sinneswahrnehmung (Geräusch, Vibration, Wärme)
 export function senses(ctx, W, H, title, lines, on) {
   ctx.fillStyle = '#1e272e'; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = on ? '#00b894' : '#636e72'; ctx.beginPath(); ctx.arc(W * 0.12, H * 0.16, W * 0.04, 0, 7); ctx.fill();
-  ctx.fillStyle = '#ffeaa7'; ctx.font = `bold ${W * 0.06}px Arial`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(title, W * 0.2, H * 0.16);
-  ctx.fillStyle = '#dfe6e9'; ctx.font = `${W * 0.052}px Arial`;
-  ctx.fillText('Sinneseindruck vor Ort:', W * 0.08, H * 0.34);
-  lines.forEach((l, i) => ctx.fillText(l, W * 0.08, H * 0.48 + i * H * 0.11));
+  ctx.fillStyle = '#ffeaa7'; ctx.font = `bold ${W * 0.06}px Arial`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(title, W * 0.2, H * 0.16, W * 0.76);
+  // Von Hand getrennte Satzteile wieder zusammenfügen, dann auf die Breite umbrechen; bei viel Text kleiner schreiben
+  const absaetze = [];
+  for (const l of lines) { const t = String(l).trim(); if (absaetze.length && !/[.!?:…)]$/.test(absaetze[absaetze.length - 1])) absaetze[absaetze.length - 1] += ' ' + t; else absaetze.push(t); }
+  let f = W * 0.052, zl;
+  for (let k = 0; k < 14; k++) { ctx.font = `${f}px Arial`; zl = umbrechen(ctx, absaetze, W * 0.86); if (zl.length * f * 1.3 <= H * 0.5 || f < W * 0.028) break; f *= 0.93; }
+  ctx.fillStyle = '#dfe6e9'; ctx.font = `${W * 0.048}px Arial`;
+  ctx.fillText('Sinneseindruck vor Ort:', W * 0.08, H * 0.32);
+  ctx.font = `${f}px Arial`;
+  zl.forEach((l, i) => ctx.fillText(l, W * 0.08, H * 0.42 + f * 0.6 + i * f * 1.3));
 }
 
 // Registry: alle Instrumente der Szene (Faulung, Belüftung, …)
