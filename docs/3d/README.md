@@ -50,6 +50,8 @@ Wartung geschlossen. Ablauf: Diagnose → vor Ort beheben oder V2 übernehmen, V
 (erst Druck-, dann Saugseite), entspannen, mit N₂ spülen, Gasfreiheit messen, **Arbeitsfreigabe** → **Bestellanforderung** (`js/bestellung.js`) aus einem Katalog mit bewusst
 ungeeigneten Artikeln (ohne Ex-Schutz, 3G, T1, nicht leitfähige Riemen, Fremdfilter, falscher Werkstoff) mit Typ,
 Serien-Nr. und Anforderungen → Meldung. Missionsbericht mit Prüfschritten, Bestellungen, Diagrammen und PDF (`js/bericht.js`).
+Lösungshinweise stehen bewusst nicht auf der Seite und nicht im Code, sondern in einem separaten Dokument für Lehrkräfte; das
+Missionsmenü zeigt nur Hinweise zur Durchführung, der Bericht nennt das gezogene Szenario.
 
 ## Begehung als Stationenlernen (`js/stationen.js`)
 

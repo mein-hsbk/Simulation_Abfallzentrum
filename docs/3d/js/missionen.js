@@ -33,24 +33,6 @@ const SYMPTOM = {
   G3: 'Ein Kollege berichtet, dass der Verdichter V1 auffällig laut läuft bzw. sehr heiß wird. In der Leitwarte ist die Druckgastemperatur von V1 erhöht.',
   G4: 'In der Leitwarte steht „V1 Störung“ an. Die Reserve V2 hat automatisch übernommen und hält den Unterdruck. V1 soll wieder verfügbar gemacht werden.',
 };
-const LOESUNG = {
-  riemen_defekt: 'Keilriemen verschlissen: Die Gebläsewelle dreht ≈ 25 % langsamer als erwartet (Handtachometer bei 55 Hz: Soll 2.915 × 55/50 × 1,235 ≈ 3.960 1/min, gemessen ≈ 2.900 1/min), Quietschen, Riemen verglast und eingerissen. Nachspannen hilft nicht. Reserve übernehmen, V1 freischalten, satzgleichen, elektrisch leitfähigen Riemensatz 3 × SPZ 1250 (ISO 1813) bestellen.',
-  spalt: 'Innerer Verschleiß (Drehkolbenspiel zu groß): Drehzahl der Gebläsewelle stimmt, trotzdem zu wenig Gas; innerer Rückstrom erhöht die Druckgastemperatur um ≈ 25 K. Reserve übernehmen, Austausch-Gebläsestufe DKG 300 Ex (ATEX II 2G innen/außen) mit Serien-Nr. bestellen.',
-  saugklappe: 'Saugklappe HV 811 nach Wartung nur 9 % offen: PI 811 zeigt einen deutlich höheren Unterdruck als PI 801 (großer Druckverlust an der Klappe), Druckgastemperatur steigt. Vor Ort: Saugklappe ganz öffnen.',
-  kondensat: 'Kondensatabscheider K1 voll, Siphon verstopft: Schauglas über MAX, gurgelndes Geräusch, hoher Druckverlust zwischen PI 801 und PI 811. Vor Ort: Siphon spülen (nicht unter Unterdruck ablassen – Luftansaugung!).',
-  fds: 'Flammenfilter der FDS zugesetzt: PDI 803 ≈ 175 mbar statt wenige mbar. Reserve hilft nicht (gemeinsame Saugleitung) – Absaugung mit V1/V2 so weit wie möglich aufrechterhalten, baugleichen Flammenfilter-Einsatz (IIA, laut Typenschild der FDS) bestellen; Fremdfilter sind nicht zulässig.',
-  wassersack: 'Hauptsammler abgesackt (Auflager gesunken): In der Senke sammelt sich Kondensat, das Gas „blubbert“ stoßweise hindurch → Druckschwankungen an PI 801 (Periode ≈ 17 s). Außen sichtbar (Durchhang, schiefes Auflager), Gegengefälle mit der Wasserwaage messbar, Gluckern hörbar. Vor Ort provisorisch unterbauen, Auflager und Fremdleistung Rohrleitungsbau (Gefälle ≥ 2 % herstellen) bestellen.',
-  siphon: 'Siphon des Kondensatabscheiders leer: Luft wird angesaugt (O₂ ≈ 3 %, BHKW gefährdet), Unterdruck schwankt. Vor Ort: Siphon auffüllen.',
-  riemen_locker: 'Keilriemen zu locker: Gleitschlupf im Takt der Lastwechsel, Drehzahl der Gebläsewelle schwankt, Quietschen; Eindrücktiefe 31 mm statt 10–15 mm. Vor Ort behebbar: Reserve übernehmen, V1 freischalten und sichern, Riemenschutz ab, nachspannen, Riemenschutz an, V1 wieder in AUTO.',
-  rsk: 'Rückschlagklappe flattert (Feder gebrochen): Klappern im Sekundentakt, Druckschwankungen an der Druckseite (PI 812, Alarm PI 803), saugseitig unauffällig. Reserve übernehmen, Rückschlagklappe DN 100 aus Edelstahl mit FKM-Dichtung (für Deponiegas) bestellen.',
-  lager: 'Lagerschaden in der Gebläsestufe: Lagertemperatur ≈ 95 °C, Schwingung ≈ 8 mm/s (Schadensbereich), Öl dunkel mit Metallabrieb, mahlendes Geräusch. Sofort Reserve übernehmen, Original-Lager- und Dichtungssatz DKG 300 Ex mit Serien-Nr. bestellen.',
-  oel: 'Ölstand zu niedrig (12 %): hartes Laufgeräusch an der Zahnradseite, Lagertemperatur erhöht. Vor Ort: Öl laut Typenschild (ISO VG 220) nachfüllen – das Öl ist Lagerware, keine Bestellung nötig.',
-  schalld: 'Druckschalldämpfer zugesetzt (Dämmstoff durch Kondensat gequollen): hoher Gegendruck (PI 812 deutlich höher als der Druck der Gasabgabe), Druckgastemperatur ≈ 80 °C. Reserve übernehmen, kondensatbeständigen Original-Dämpfungseinsatz mit Serien-Nr. bestellen.',
-  druckklappe: 'Druckklappe HV 812 nach Wartung nur 18 % offen: hoher Druck PI 812, Druckgastemperatur ≈ 80 °C, lautes, gepresstes Laufgeräusch. Vor Ort: Druckklappe ganz öffnen.',
-  wicklung: 'Isolationsfehler der Motorwicklung: Motorschutz löst beim Einschalten sofort aus (Kurzschlussauslöser), Isolationswiderstand 0,3 MΩ. Nicht wieder einschalten! V1 gesichert lassen, Ex-Motor II 2G (Zone 1), IIB T4, 5,5 kW, B3, mit Kaltleiter bestellen (Motordaten vom Typenschild).',
-  luefter: 'Lüfterrad des Motors gebrochen: Kaltleiterauslösung mehrfach im Störungsspeicher, Bruchstücke in der Lüfterhaube. Quittieren erst nach Abkühlen möglich – der Motor überhitzt dann erneut. Originales, ableitfähiges Lüfterrad nach Motor-Serien-Nr. bestellen (Kunststoff-Handelsware ist im Ex-Bereich unzulässig).',
-  einstellung: 'Motorschutzschalter auf 3,2 A statt 10,4 A (Bemessungsstrom laut Typenschild) eingestellt: Auslösung „Überlast“, obwohl der Motorstrom normal ist. Vor Ort: Einstellwert auf 10,4 A korrigieren, Störung quittieren, V1 wieder in AUTO.',
-};
 // Hinweise zur Bestellung: Anforderungen, die genannt sein sollten
 const ANF = { riemen_defekt: /leitf|ISO\s*1813|ableit|satz/i, spalt: /ATEX|2G|Zone\s*1|Ex/i, fds: /IIA|Baumuster|baugleich|Typenschild|Original/i, wassersack: /Gef(ä|ae)lle|1\s*%/i,
   rsk: /Edelstahl|1\.4571|FKM|Deponiegas|H2S|H₂S/i, lager: /Original|Serien|ATEX|Ex/i, schalld: /kondensat|Original|Serien/i, wicklung: /2G|Zone\s*1|ATEX|Ex|T[1-4]|IIB/i, luefter: /ableit|leitf|Original|Ex/i };
@@ -169,7 +151,6 @@ function gasChecks() {
   return [...c, ...chkAusser(), ...chkFreigabe(), ...chkBestellung(u), ...chkEnde()];
 }
 const zust = (x) => x.stoer ? `Störung (${x.stoer})` : !x.rep ? `Rep.-Sch. 0${x.schloss ? ', gesichert' : ''}` : x.run ? `Betrieb ${f1(x.f)} Hz, ${WAHL[x.wahl]}` : `bereit, ${WAHL[x.wahl]}`;
-const REIHENFOLGE = 'Status Gaswarnanlage am Eingang prüfen – Gaswarngerät: Sichtkontrolle, Anzeigetest, einschalten – bei der Leitwarte anmelden – Reserve V2 prüfen (AUTO, Reparaturschalter EIN, Saug- und Druckklappe offen) – V1 Wahlschalter 0 – V2 übernimmt, Unterdruck und Gasmenge kontrollieren – Reparaturschalter V1 auf 0, Schloss – Einschaltversuch – Druckklappe zu – Saugklappe zu – Entspannen über die Abblaseleitung – mit Stickstoff spülen, Gasfreiheit messen – Arbeitsfreigabe (Erlaubnisschein) für die Fachfirma ausstellen – Typenschild ablesen – Ersatzteil mit Typ, Serien-Nr. und Ex-Anforderungen bestellen – Meldung – bei der Leitwarte abmelden';
 
 function gasMission(karte, art = 'karte') {
   const zufall = art === 'zufall';
@@ -180,8 +161,8 @@ function gasMission(karte, art = 'karte') {
     bereich: 'Deponiegasabsaugung · Instandhaltung', dauer: '30–45 min', stufe: 3, start: 'verdichter', vorlauf: 2, speed: 5,
     auftrag: zufall ? `An der Deponiegas-Verdichterstation ist eine Störung am Drehkolbengebläse V1 aufgetreten (eine zufällige Störungskarte wird beim Start gezogen). ${ziel}` : `${symptom} ${ziel}`,
     auftragStart: `${symptom} ${ziel}`,
-    lehrer: `Die Ursache wird bei jedem Start zufällig gezogen (der Bericht nennt sie). ${zufall ? 'Karten: ' + Object.entries(KARTEN).map(([k, v]) => `${k} ${v.titel}`).join(' · ') + '. ' : `Mögliche Ursachen: ${Object.values(KARTEN[karte].ursachen).join(' · ')}. `}Vor Ort behebbar: Klappen öffnen, Siphon spülen bzw. auffüllen, Riemen nachspannen (nach Freischalten), Öl nachfüllen, Motorschutz auf 10,4 A einstellen; beim Wassersack provisorisch unterbauen und Auflager plus Rohrleitungsbau bestellen. Alle anderen Ursachen: ${REIHENFOLGE}. Im Katalog stehen bewusst ungeeignete Artikel (ohne Ex-Schutz, Kategorie 3G, T1, nicht leitfähige Riemen, Luftausführung, Grauguss/EPDM, Fremdfilter). Falle: In etwa einem Drittel der Starts ist die Druckklappe der Reserve V2 nach der Wartung von vorgestern geschlossen geblieben (Karten G1–G3); V2 läuft dann gegen das Sicherheitsventil, die Druckgastemperatur steigt bis zur Abschaltung. Fehlbedienungen mit Folgen: Kondensat bei laufender Absaugung ablassen (Luft), Entspannen bei offenen Klappen (Gas über Dach, Gaswarnanlage), Riemenschutz am ungesicherten Antrieb öffnen.`,
-    lehrerBericht() { const G = sim.G, u = U0(); return `Gezogen: ${KARTEN[G.karte].titel} – Ursache: ${KARTEN[G.karte].ursachen[u]}. ${LOESUNG[u]} ${G.falle ? 'Falle aktiv: Die Druckklappe HV 822 der Reserve V2 war geschlossen.' : ''} ${this.lehrer}`; },
+    bedien: 'Die Ursache wird bei jedem Start zufällig gezogen; der Missionsbericht nennt sie. Ohne Abschlusscode der Begehung läuft die Mission im Erkundungsmodus (ein Befundversuch, kein Bericht).',
+    szenario() { const G = sim.G, u = U0(); return `Karte ${KARTEN[G.karte].titel} – Ursache: ${KARTEN[G.karte].ursachen[u]}${G.falle ? ' · Falle aktiv: Druckklappe HV 822 der Reserve V2 war geschlossen' : ''}`; },
     checks: gasChecks,
     werte: () => { const G = sim.G; return [['Unterdruck PI 801', `−${f1(G.pn)}`, 'mbar'], ['Gasmenge FI 801', f0(G.q), 'Nm³/h'], ['O₂ QI 802', f1(G.o2), 'Vol-%'], ['CH₄ QI 801', f1(G.ch4), 'Vol-%'], ['V1', zust(G.g[0]), ''], ['V2', zust(G.g[1]), ''], ['BHKW P el', f0(G.pel), 'kW'], ['Bestellwert', fe(G.bestellungen.reduce((s, b) => s + b.preis * b.menge, 0)), '€']]; },
     charts: CHARTS[karte],
@@ -220,12 +201,11 @@ export const MISSIONEN = [
   {
     id: 'begehung', begehung: true, titel: 'Begehung der Gasverdichterstation (Stationenlernen)', bereich: 'Gasverdichterstation · Pflicht vor den Störungsmissionen', dauer: 'ca. 4–5 UStd', stufe: 1,
     auftrag: `Geht den Gasweg in fester Reihenfolge ab – ${ST.length} Stationen vom Zugang über Gasbrunnen, Sammelstation und Saugseite bis zu Verdichter, Steuerung, Reserve und Verwertung. An jeder Station lest ihr Werte ab, messt und beantwortet Fragen mit Infoblatt, Datenblatt und Betriebsanleitung. Die Werte braucht ihr später für die Störungssuche.`,
-    lehrer: 'Fortschritt wird im Browser gespeichert; nach jeder Station erscheint ein Code (Gruppenname + Code) für den Wechsel an einen anderen Rechner. Gaswarngerät Nr. 1 ist in der Begehung immer defekt (Anzeigetest 29 statt 50 % UEG). Eingriffe sind gesperrt, Freischalten von V1 (Station 7) ist erlaubt. Der Abschlusscode S8-… schaltet die Störungsmissionen mit Bericht frei; ohne ihn laufen sie im Erkundungsmodus (ein Befundversuch, kein Bericht).',
+    bedien: 'Der Fortschritt wird im Browser gespeichert; nach jeder Station erscheint ein Code (Gruppenname + Code) für den Wechsel an einen anderen Rechner. Eingriffe in die Anlage sind gesperrt, Freischalten von V1 (Station 7) ist erlaubt. Der Abschlusscode S8-… schaltet die Störungsmissionen mit Bericht frei; ohne ihn laufen sie im Erkundungsmodus (ein Befundversuch, kein Bericht).',
   },
   {
     id: 'frei', titel: 'Freies Üben', bereich: 'Gasverdichterstation', dauer: 'offen', stufe: 1, start: 'verdichter', vorlauf: 2,
     auftrag: 'Normalbetrieb ohne Störung. Begehe die Gasverdichterstation, lies die Vor-Ort-Instrumente ab und vergleiche sie mit der Leitwarte. Wie groß sind die Druckverluste zwischen PI 801 und PI 811? Welche Ex-Kennzeichnung tragen Gebläse und Motor?',
-    lehrer: 'Keine Störung. Geeignet zur Einweisung: Funktion des Drehkolbengebläses (Förderstrom ∝ Drehzahl, Regelung über FU), Druckverluste der Saugseite, Ex-Zonenplan und Typenschilder (II 2G, IIB, T3/T4), Freischalten nach den Sicherheitsregeln.',
     checks: [],
     werte: () => { const G = sim.G; return [['Unterdruck PI 801', `−${f1(G.pn)}`, 'mbar'], ['Gasmenge FI 801', f0(G.q), 'Nm³/h'], ['CH₄', f1(G.ch4), 'Vol-%'], ['BHKW P el', f0(G.pel), 'kW'], ['V1', zust(G.g[0]), '']]; },
     charts: [CH.pn, CH.q],
@@ -248,7 +228,7 @@ export function initMissionen({ ui, walk, setExam }) {
     <div class="misT"><b>${m.titel}</b><span class="st" title="Schwierigkeit">${stars(m.stufe)}</span></div>
     <div class="misM">${m.bereich} · ${m.dauer}${m.speed ? ` · Zeitraffer ×${m.speed}` : ''}</div>
     <p>${m.auftrag}</p>
-    <details><summary>Lösungshinweise (Lehrkräfte)</summary><p>${m.lehrer}</p></details>
+    ${m.bedien ? `<details><summary>Hinweise zur Durchführung</summary><p>${m.bedien}</p></details>` : ''}
     <button class="btn on" data-m="${m.id}">▶ Mission starten</button></div>`).join('');
   ui.overlays.push('mis', 'brief', 'ausw');
 
@@ -301,7 +281,7 @@ export function initMissionen({ ui, walk, setExam }) {
     if (!bericht) return;
     bericht.name = $('auswName').value.trim();
     const b = $('auswPDF'); b.disabled = true; b.textContent = 'PDF wird erstellt …';
-    try { const f = await berichtAlsPDF(bericht, { musterloesung: $('auswML').checked }); ui.toast(`Gespeichert: ${f}`); }
+    try { const f = await berichtAlsPDF(bericht); ui.toast(`Gespeichert: ${f}`); }
     catch (err) { ui.toast(`PDF konnte nicht erstellt werden: ${err.message}`); }
     finally { b.disabled = false; b.textContent = '⬇ Bericht als PDF'; }
   };
