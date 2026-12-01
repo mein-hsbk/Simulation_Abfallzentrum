@@ -5,6 +5,8 @@ import { sim, startSzenario, logText, logA } from './anlage-sim.js';
 import { PG, KARTEN, VOR_ORT_BEHEBBAR, BEDARF, KATALOG, GEB, MOT, FREIGABE_PUNKTE } from './gas-modell.js';
 import { f0, f1 } from './instrumente.js';
 import { sammleBericht, renderBericht, berichtAlsPDF } from './bericht.js';
+import { initStationen, begehungFertig, codePruefen, freischalten, laden, ST } from './stationen.js';
+import { initBefund } from './befund.js';
 
 const $ = (id) => document.getElementById(id);
 const hat = (re) => sim.log.some((l) => re.test(l.text));
@@ -99,7 +101,7 @@ function chkSymptom(k) {
     ['Motor geprüft (Sichtprüfung oder Isolationsmessung am freigeschalteten Motor)', () => hat(/V1 Sichtprüfung/) || hat(/V1 Isolationswiderstand/), 'Ein Wicklungsschaden zeigt sich bei der Isolationsmessung, ein gebrochenes Lüfterrad bei der Sichtprüfung der Lüfterhaube.'],
   ];
 }
-const chkDiagnose = () => [['Ursache richtig festgestellt (Auswahl in der Meldung)', () => sim.diagnose === U0(), 'Die Diagnose entscheidet, ob vor Ort behoben werden kann oder ein Ersatzteil bestellt werden muss.']];
+const chkDiagnose = () => [['Ursache richtig festgestellt (Befund an die Leitwarte)', () => sim.diagnose === U0(), 'Die Diagnose entscheidet, ob vor Ort behoben werden kann oder ein Ersatzteil bestellt werden muss.']];
 // Sicherheit beim Zugang zum Ex-Bereich (DGUV Regel 114-004, DGUV Information 213-057)
 const INNEN = /^(angesehen: (PI 8|K1|PDI|QI|GWA|Ex-Zonenplan|Steuerung|V[12] |Typenschild|Öl|Riementrieb|M V|TI|HV|V 8|=\+SK|Lüftung)|V[12] (?!.*Wahlschalter)|K1 )/;
 const innenIdx = () => pidx(INNEN);
@@ -171,7 +173,7 @@ const REIHENFOLGE = 'Status Gaswarnanlage am Eingang prüfen – Gaswarngerät: 
 
 function gasMission(karte, art = 'karte') {
   const zufall = art === 'zufall';
-  const ziel = 'Stelle die Ursache vor Ort fest. Kann sie ohne Ersatzteil beseitigt werden, tu das. Sonst nimm die baugleiche Reserve V2 sicher in Betrieb, nimm V1 ex-gerecht außer Betrieb und bestelle das passende Ersatzteil – unter Beachtung der Anforderungen im Ex-Bereich (Explosionsschutzdokument, Typenschilder). Gib eine Meldung mit der festgestellten Ursache an die Schichtleitung ab.';
+  const ziel = 'Stelle die Ursache vor Ort fest und melde den Befund an die Leitwarte (Ursache mit zwei Belegen: Messstelle, Ist-Wert, Normalwert) – vorher wird nichts verstellt, behoben oder bestellt. Kann sie ohne Ersatzteil beseitigt werden, tu das. Sonst nimm die baugleiche Reserve V2 sicher in Betrieb, nimm V1 ex-gerecht außer Betrieb und bestelle das passende Ersatzteil – unter Beachtung der Anforderungen im Ex-Bereich (Explosionsschutzdokument, Typenschilder). Gib zum Schluss eine Meldung an die Schichtleitung ab.';
   const symptom = `Gasverdichterstation der Deponie, Schichtbeginn. ${SYMPTOM[karte]}`;
   return {
     id: zufall ? 'gas_zufall' : `gas_${karte}`, titel: zufall ? 'Störung Gasverdichter (Zufallskarte)' : `Gasverdichter: ${KARTEN[karte].kurz}`, karte, gas: karte,
@@ -216,6 +218,11 @@ function gasMission(karte, art = 'karte') {
 
 export const MISSIONEN = [
   {
+    id: 'begehung', begehung: true, titel: 'Begehung der Gasverdichterstation (Stationenlernen)', bereich: 'Gasverdichterstation · Pflicht vor den Störungsmissionen', dauer: 'ca. 4–5 UStd', stufe: 1,
+    auftrag: `Geht den Gasweg in fester Reihenfolge ab – ${ST.length} Stationen vom Zugang über Gasbrunnen, Sammelstation und Saugseite bis zu Verdichter, Steuerung, Reserve und Verwertung. An jeder Station lest ihr Werte ab, messt und beantwortet Fragen mit Infoblatt, Datenblatt und Betriebsanleitung. Die Werte braucht ihr später für die Störungssuche.`,
+    lehrer: 'Fortschritt wird im Browser gespeichert; nach jeder Station erscheint ein Code (Gruppenname + Code) für den Wechsel an einen anderen Rechner. Gaswarngerät Nr. 1 ist in der Begehung immer defekt (Anzeigetest 29 statt 50 % UEG). Eingriffe sind gesperrt, Freischalten von V1 (Station 7) ist erlaubt. Der Abschlusscode S8-… schaltet die Störungsmissionen mit Bericht frei; ohne ihn laufen sie im Erkundungsmodus (ein Befundversuch, kein Bericht).',
+  },
+  {
     id: 'frei', titel: 'Freies Üben', bereich: 'Gasverdichterstation', dauer: 'offen', stufe: 1, start: 'verdichter', vorlauf: 2,
     auftrag: 'Normalbetrieb ohne Störung. Begehe die Gasverdichterstation, lies die Vor-Ort-Instrumente ab und vergleiche sie mit der Leitwarte. Wie groß sind die Druckverluste zwischen PI 801 und PI 811? Welche Ex-Kennzeichnung tragen Gebläse und Motor?',
     lehrer: 'Keine Störung. Geeignet zur Einweisung: Funktion des Drehkolbengebläses (Förderstrom ∝ Drehzahl, Regelung über FU), Druckverluste der Saugseite, Ex-Zonenplan und Typenschilder (II 2G, IIB, T3/T4), Freischalten nach den Sicherheitsregeln.',
@@ -230,6 +237,12 @@ export const MISSIONEN = [
 
 export function initMissionen({ ui, walk, setExam }) {
   let aktiv = null, ctx = null, bericht = null;
+  const stationen = initStationen({ ui, walk });
+  const reset = () => { aktiv = null; ui.diagnose = null; ctx = null; sim.modus = 'frei'; $('misBar').style.display = 'none'; document.body.classList.remove('mission'); setExam(false); ui.erklaer = true; };
+  const befund = initBefund({ ui, onScheitern: () => { reset(); open(); }, onAbbruch: () => $('bEnde').click() });
+  ui.zugang = (id) => stationen.zugang(id) || befund.zugang(id);
+  ui.anmeldePruefung = befund.anmeldePruefung;
+  $('bBefund').onclick = () => befund.open();
   const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
   $('misList').innerHTML = MISSIONEN.map((m) => `<div class="mis">
     <div class="misT"><b>${m.titel}</b><span class="st" title="Schwierigkeit">${stars(m.stufe)}</span></div>
@@ -239,27 +252,45 @@ export function initMissionen({ ui, walk, setExam }) {
     <button class="btn on" data-m="${m.id}">▶ Mission starten</button></div>`).join('');
   ui.overlays.push('mis', 'brief', 'ausw');
 
-  const open = () => { $('spSel').value = String(sim.speed); $('mis').style.display = 'flex'; };
+  const status = () => {
+    const s = laden(), fertig = begehungFertig();
+    $('misStatus').innerHTML = fertig ? `<div class="msOk">✓ Begehung abgeschlossen (${s.name.replace(/</g, '&lt;')}) – Störungsmissionen mit Befund und Bericht.</div>`
+      : `<div class="msNo">Die Begehung ist noch nicht abgeschlossen${s && s.st ? ` (Stand: Station ${s.st} von ${ST.length})` : ''}. Störungsmissionen laufen im <b>Erkundungsmodus</b>: ein Befundversuch, kein Bericht.
+        <details><summary>Freischaltcode eingeben (Begehung an einem anderen Rechner abgeschlossen)</summary>
+        <div class="msCode"><input id="msName" placeholder="Gruppenname wie bei der Begehung" autocomplete="off"><input id="msCode" placeholder="Code S8-…" autocomplete="off"><button class="btn" id="msOkB">Freischalten</button></div></details></div>`;
+    if (!fertig) $('msOkB').onclick = () => {
+      const name = $('msName').value.trim(), n = codePruefen(name, $('msCode').value);
+      if (!n) return ui.toast('Code und Gruppenname passen nicht zusammen.');
+      freischalten(name, n); ui.toast(n >= ST.length ? 'Missionen freigeschaltet.' : `Code für Station ${n} – die Begehung geht bei Station ${n + 1} weiter.`); status();
+    };
+  };
+  const open = () => { $('spSel').value = String(sim.speed); status(); $('mis').style.display = 'flex'; };
   $('bMis').onclick = open; $('bMis2').onclick = open;
   $('misClose').onclick = () => { $('mis').style.display = 'none'; };
   $('spSel').onchange = () => { sim.speed = +$('spSel').value; };
   $('misList').onclick = (e) => {
     const id = e.target.dataset.m; if (!id) return;
     let m = MISSIONEN.find((x) => x.id === id);
+    if (stationen.aktiv()) stationen.ende();
+    if (m.begehung) { reset(); $('mis').style.display = 'none'; stationen.start(); return; }
     if (m.wuerfel) m = m.wuerfel();
     const exam = $('misExam').checked; ui.erklaer = !exam; setExam(exam);
-    startSzenario({ gas: m.gas || null, gasOpt: m.gasOpt || {}, speed: m.speed || +$('spSel').value, titel: `Mission „${m.titel}“${exam ? ' (Prüfungsmodus)' : ''}` });
-    ui.diagnose = !!m.gas;
+    const erkunden = !!m.gas && !begehungFertig();
+    startSzenario({ gas: m.gas || null, gasOpt: m.gasOpt || {}, speed: m.speed || +$('spSel').value, titel: `Mission „${m.titel}“${exam ? ' (Prüfungsmodus)' : ''}${erkunden ? ' (Erkundung)' : ''}` });
+    sim.modus = !m.gas ? 'frei' : erkunden ? 'erkunden' : 'mission';
+    ui.diagnose = false; befund.reset(); $('bBefund').style.display = m.gas ? '' : 'none';
     aktiv = m; ctx = { t0: performance.now(), tSim0: sim.G.t, exam, werteStart: m.werte ? m.werte() : [] };
     $('mis').style.display = 'none';
     $('briefT').textContent = m.titel; $('briefM').textContent = `${m.bereich} · ${m.dauer}`; $('briefA').textContent = m.auftragStart || m.auftrag;
     $('brief').style.display = 'flex'; $('misBar').style.display = 'flex'; document.body.classList.add('mission'); $('misName').textContent = m.titel;
   };
   $('briefGo').onclick = () => { $('brief').style.display = 'none'; walk.enter(aktiv ? aktiv.start : 'verdichter'); if (aktiv) ui.showPLS(); };
-  $('bAuftrag').onclick = () => { $('brief').style.display = 'flex'; };
+  $('bAuftrag').onclick = () => { if (sim.modus === 'begehung') stationen.toggle(); else $('brief').style.display = 'flex'; };
 
   $('bEnde').onclick = () => {
+    if (sim.modus === 'begehung') { stationen.ende(); return; }
     if (!aktiv) return;
+    if (sim.modus === 'erkunden') { logA(`Mission „${aktiv.titel}“ beendet (Erkundung)`, 'sys'); befund.scheitern(); return; }
     if (!ctx.beendet) { logA(`Mission „${aktiv.titel}“ beendet`, 'sys'); ctx.beendet = true; }
     bericht = sammleBericht(aktiv, ctx);
     $('auswT').textContent = aktiv.titel;
@@ -279,6 +310,6 @@ export function initMissionen({ ui, walk, setExam }) {
     try { await navigator.clipboard.writeText(txt); ui.toast('Bericht und Protokoll kopiert.'); } catch { ui.toast('Kopieren nicht möglich.'); }
   };
   $('auswClose').onclick = () => { $('ausw').style.display = 'none'; };
-  $('auswNeu').onclick = () => { $('ausw').style.display = 'none'; aktiv = null; ui.diagnose = null; ctx = null; $('misBar').style.display = 'none'; document.body.classList.remove('mission'); setExam(false); ui.erklaer = true; open(); };
+  $('auswNeu').onclick = () => { $('ausw').style.display = 'none'; reset(); open(); };
   setInterval(() => { if (aktiv) { const s = Math.floor((performance.now() - ctx.t0) / 1000); $('misTime').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; } }, 1000);
 }

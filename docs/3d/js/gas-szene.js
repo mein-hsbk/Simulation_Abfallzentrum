@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { PG, GEB, MOT, RIEMEN, EXZONEN, vName, setWahl, setRep, setSchloss, einschaltversuch, setKlappe, setEnt, quittieren, setMotorschutz,
   riemenschutz, nachspannen, oelNachfuellen, k1Ablassen, k1Spuelen, siphonAuffuellen, wsUnterbauen, gaswarngeraet, gwgSicht, gwgTest, gwgTausch, gwgMessFaktor, anmelden, n2Spuelen, gasfreiMessen, messung, BRUNNEN, brunnenWerte, setBrunnenVentil } from './gas-modell.js';
 import { insts } from './instrumente.js';
-import { sim, logA } from './anlage-sim.js';
+import { sim, logA, eingriffGesperrt } from './anlage-sim.js';
 import { f1, f0, noise, gauge, lcd, lamp, plate, senses, makeInstFactory } from './instrumente.js';
 
 const WAHL = { hand: 'HAND', '0': '0', auto: 'AUTO' };
@@ -15,6 +15,8 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
   const { box, M, std } = h;
   const toast = hooks.toast || (() => {});
   const makeInst = makeInstFactory(scene, M);
+  // Eingriff nur, wenn der Modus ihn erlaubt (Begehung: nur prüfen; Mission: erst nach bestätigtem Befund)
+  const E = (kat, i, fn) => (...a) => { const m = eingriffGesperrt(kat, i); if (m) { toast(m); return; } return fn(...a); };
   const cx = 165, cz = -40, X = (v) => cx + v;
   const peM = std(0xe2b53a, { r: 0.55 }), holz = std(0x9c7448, { r: 0.9 });
   const tube = (pts, r) => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), false, 'centripetal', 0.3), 40, r, 10, false), peM);
@@ -50,7 +52,10 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
       ctx.font = `${W * 0.052}px Arial`; ctx.fillText('Zutritt nur mit geprüftem Gaswarngerät', W / 2, Hc * 0.79); ctx.fillText('An- und Abmeldung bei der Leitwarte', W / 2, Hc * 0.88);
     },
     actions: () => [
-      { label: G().angemeldet ? 'Bei der Leitwarte abmelden (Ex-Funkgerät)' : 'Bei der Leitwarte anmelden (Ex-Funkgerät)', fn: () => toast(anmelden(G(), !G().angemeldet, logA)) },
+      { label: G().angemeldet ? 'Bei der Leitwarte abmelden (Ex-Funkgerät)' : 'Bei der Leitwarte anmelden (Ex-Funkgerät)', fn: () => {
+        if (!G().angemeldet && hooks.anmeldePruefung) { const m = hooks.anmeldePruefung(); if (m) { toast(m); return; } }
+        toast(anmelden(G(), !G().angemeldet, logA));
+      } },
       { label: 'Zur Ladestation der Gaswarngeräte', fn: () => hooks.openDetail && setTimeout(() => hooks.openDetail('gv_lade'), 0) },
     ] });
   // Statusanzeige der Gaswarnanlage außen neben der Tür (Leuchtmelder)
@@ -102,7 +107,7 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
       { label: `Sichtkontrolle Gerät Nr. ${G().gwg.nr} (Gehäuse, Sensoröffnungen, Akku, Prüfplakette)`, fn: () => toast(gwgSicht(G(), logA)) },
       { label: 'Anzeigetest mit Prüfgas in der Teststation', fn: () => toast(gwgTest(G(), logA)) },
       ...(G().gwg.nr === 1 ? [{ label: 'Gerät ins Sperrfach legen und nächstes Gerät nehmen', fn: () => toast(gwgTausch(G(), logA)) }] : []),
-      { label: 'Gerät einschalten und am Kragen anlegen', fn: () => toast(gaswarngeraet(G(), logA)) },
+      { label: 'Gerät einschalten und am Kragen anlegen', fn: () => { if (sim.modus === 'begehung' && G().gwg.test !== true) { toast('Erst Sichtkontrolle und Anzeigetest – ein ungeprüftes Gerät wird nicht benutzt.'); return; } toast(gaswarngeraet(G(), logA)); } },
     ] });
 
   // Aufstellungsplan am Eingang innen (Grundriss mit Positionsnummern, „Sie sind hier“)
@@ -182,9 +187,9 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
         voll ? 'Gurgelndes Geräusch im Abscheider.' : '', '', `Absaugung: ${lauf ? 'läuft (Unterdruck!)' : 'steht'}`].forEach((t, k) => ctx.fillText(t, W * 0.33, Hc * (0.1 + k * 0.1)));
     },
     actions: () => [
-      { label: 'Kondensat über den Ablasshahn ablassen', fn: () => toast(k1Ablassen(G(), logA)) },
-      { label: 'Siphon über den Spülanschluss spülen', fn: () => toast(k1Spuelen(G(), logA)) },
-      { label: 'Siphon mit Wasser auffüllen', fn: () => toast(siphonAuffuellen(G(), logA)) },
+      { label: 'Kondensat über den Ablasshahn ablassen', fn: E('k1', 0, () => toast(k1Ablassen(G(), logA))) },
+      { label: 'Siphon über den Spülanschluss spülen', fn: E('k1', 0, () => toast(k1Spuelen(G(), logA))) },
+      { label: 'Siphon mit Wasser auffüllen', fn: E('k1', 0, () => toast(siphonAuffuellen(G(), logA))) },
     ] });
   makeInst('gv_pdi', { name: 'Differenzdruck Flammendurchschlagsicherung', tag: 'PDI 803', pos: [X(4.45), 2.22, cz + 0.3], size: 0.3, aspect: 0.55,
     info: 'Druckverlust über der Flammendurchschlagsicherung (Deflagrationssicherung mit Flammenfilter). Normal wenige mbar; ein steigender Differenzdruck zeigt einen zugesetzten Flammenfilter. Das Filterelement ist Teil der Baumusterprüfung und darf nur durch ein baugleiches ersetzt werden.',
@@ -228,7 +233,7 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
     makeInst(`gv_oel${i}`, { name: `Ölschauglas Gebläsestufe ${nr}`, tag: `Öl ${nr}`, pos: [X(1.72), 0.42, z0 + s * 0.32], rotY: ry, size: 0.1, round: true, res: 128,
       info: 'Ölstand im Getrieberaum (Synchronisationszahnräder und Lager). Sollstand Schauglasmitte. Zu wenig Öl führt zu erhöhter Lagertemperatur und hartem Laufgeräusch, im Extremfall zum Fressen der Zahnräder.',
       draw: (ctx, W) => { const v = x(); ctx.fillStyle = '#2b2f33'; ctx.fillRect(0, 0, W, W); ctx.fillStyle = '#f5f6fa'; ctx.beginPath(); ctx.arc(W / 2, W / 2, W * 0.42, 0, 7); ctx.fill(); ctx.save(); ctx.beginPath(); ctx.arc(W / 2, W / 2, W * 0.42, 0, 7); ctx.clip(); ctx.fillStyle = '#c69c3f'; ctx.fillRect(0, W * (0.92 - v.oel / 100 * 0.84), W, W); ctx.restore(); ctx.strokeStyle = '#111'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(W * 0.15, W / 2); ctx.lineTo(W * 0.85, W / 2); ctx.stroke(); },
-      actions: () => [{ label: 'Öl nachfüllen (Sorte laut Typenschild)', fn: () => toast(oelNachfuellen(G(), i, logA)) }] });
+      actions: () => [{ label: 'Öl nachfüllen (Sorte laut Typenschild)', fn: E('oel', i, () => toast(oelNachfuellen(G(), i, logA))) }] });
     makeInst(`gv_rs${i}`, { name: `Riemenschutz ${nr}`, tag: `Riementrieb ${nr}`, pos: [X(0.7), 0.95, z0 + s * 0.58], rotY: ry, size: 0.42, aspect: 0.32, res: 256,
       info: `Schutzhaube des Keilriementriebs. Nur bei stehendem, gegen Wiedereinschalten gesichertem Antrieb öffnen. Riemen: ${RIEMEN}. Riemen werden immer satzweise getauscht.`,
       draw: (ctx, W, Hc) => { ctx.fillStyle = '#e0a020'; ctx.fillRect(0, 0, W, Hc); ctx.fillStyle = '#111'; ctx.font = `bold ${W * 0.06}px Arial`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Nur bei Stillstand öffnen!', W / 2, Hc * 0.35); ctx.font = `${W * 0.045}px Arial`; ctx.fillText('3 × SPZ 1250 Lw · leitfähig ISO 1813', W / 2, Hc * 0.72); },
@@ -237,7 +242,7 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
         return [
           { label: v.schutzAb ? 'Riemenschutz wieder anbringen' : 'Riemenschutz abnehmen', fn: () => { riemenschutz(G(), i, !v.schutzAb, logA); if (v.schutzAb && v.run) toast('Achtung: Antrieb läuft – offener Riementrieb!'); } },
           { label: 'Riemen begutachten und Spannung prüfen', fn: () => toast(messung(G(), i, 'riemen', logA)) },
-          { label: 'Riemen nachspannen (Motorwippe)', fn: () => toast(nachspannen(G(), i, logA)) },
+          { label: 'Riemen nachspannen (Motorwippe)', fn: E('riemen', i, () => toast(nachspannen(G(), i, logA))) },
         ];
       } });
     makeInst(`gv_mot${i}`, { name: `Motor ${nr} (Typenschild, Klemmenkasten)`, tag: `M ${nr}`, pos: [X(0), 0.7, z0 + s * 1.28], rotY: ry, size: 0.2, aspect: 0.7, res: 128,
@@ -279,19 +284,19 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
         ctx.fillStyle = '#111'; ctx.font = `${W * 0.12}px Arial`; ctx.fillText(v < 3 ? 'ZU' : v > 95 ? 'AUF' : `${Math.round(v)} %`, W / 2, Hc * 0.74);
       },
       actions: () => [
-        { typ: 'zahl', label: 'Stellung (Handhebel)', wert: Math.round(x()[seite === 's' ? 'hs' : 'hd']), min: 0, max: 100, einheit: '% offen', fn: (v) => setKlappe(G(), i, seite, v, logA) },
-        { label: 'Ganz öffnen', fn: () => setKlappe(G(), i, seite, 100, logA) },
-        { label: 'Schließen', fn: () => setKlappe(G(), i, seite, 0, logA) },
+        { typ: 'zahl', label: 'Stellung (Handhebel)', wert: Math.round(x()[seite === 's' ? 'hs' : 'hd']), min: 0, max: 100, einheit: '% offen', fn: E('klappe', i, (v) => setKlappe(G(), i, seite, v, logA)) },
+        { label: 'Ganz öffnen', fn: E('klappe', i, () => setKlappe(G(), i, seite, 100, logA)) },
+        { label: 'Schließen', fn: E('klappe', i, () => setKlappe(G(), i, seite, 0, logA)) },
       ] });
     klappe(`gv_hs${i}`, 's', `HV 8${i + 1}1`, `Saugklappe ${nr}`, [X(2.3), 1.55, z0 + s * 0.25], 'Absperrklappe in der Saugleitung des Verdichters. Im Betrieb ganz offen. Zum Absperren nach der Druckklappe schließen.');
     klappe(`gv_hd${i}`, 'd', `HV 8${i + 1}2`, `Druckklappe ${nr}`, [X(-2.4), 2.12, z0 + s * 0.25], 'Absperrklappe in der Druckleitung zum Drucksammler. Im Betrieb ganz offen. Zum Absperren zuerst schließen – sie trennt den Verdichter vom Druck der Gasabgabe.');
     makeInst(`gv_ent${i}`, { name: `Entspannungsventil ${nr} (Abblaseleitung über Dach)`, tag: `V 8${i + 1}3`, pos: [X(-1.3), 1.42, z0 + s * 0.4], rotY: ry, size: 0.15, aspect: 0.6, res: 128,
       info: 'Entspannt den abgesperrten Verdichter über die Abblaseleitung ins Freie. Erst öffnen, wenn Saug- und Druckklappe geschlossen sind – sonst strömt Gas aus dem Netz ab.',
       draw: (ctx, W, Hc) => { const a = x().ent; ctx.fillStyle = a ? '#ffeaa7' : '#ecf0f1'; ctx.fillRect(0, 0, W, Hc); ctx.fillStyle = '#111'; ctx.font = `bold ${W * 0.15}px Arial`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`V 8${i + 1}3`, W / 2, Hc * 0.3); ctx.font = `${W * 0.14}px Arial`; ctx.fillText(a ? 'offen' : 'zu', W / 2, Hc * 0.72); },
-      actions: () => [{ typ: 'wahl', label: 'Entspannungsventil', wert: x().ent ? 'auf' : 'zu', optionen: [['zu', 'ZU'], ['auf', 'AUF']], fn: (v) => setEnt(G(), i, v === 'auf', logA) },
+      actions: () => [{ typ: 'wahl', label: 'Entspannungsventil', wert: x().ent ? 'auf' : 'zu', optionen: [['zu', 'ZU'], ['auf', 'AUF']], fn: E('ent', i, (v) => setEnt(G(), i, v === 'auf', logA)) },
         { typ: 'titel', label: 'Vorbereitung zum Öffnen (Spülanschluss)' },
-        { label: 'Mit Stickstoff spülen (N₂-Flasche am Spülanschluss)', fn: () => toast(n2Spuelen(G(), i, logA)) },
-        { label: 'Gasfreiheit am Spülanschluss messen (Gaswarngerät mit Pumpe)', fn: () => toast(gasfreiMessen(G(), i, logA)) }] });
+        { label: 'Mit Stickstoff spülen (N₂-Flasche am Spülanschluss)', fn: E('ent', i, () => toast(n2Spuelen(G(), i, logA))) },
+        { label: 'Gasfreiheit am Spülanschluss messen (Gaswarngerät mit Pumpe)', fn: E('ent', i, () => toast(gasfreiMessen(G(), i, logA))) }] });
     makeInst(`gv_sk${i}`, { name: `Vor-Ort-Steuerstelle ${nr}`, tag: `=+SK ${nr}`, pos: [X(2.7), 1.36, pz + s * 0.09], rotY: ry, size: 0.32, aspect: 1.0,
       info: 'Vor-Ort-Bedienung: Wahlschalter HAND/0/AUTO (AUTO = Regelung PIC 801, V2 übernimmt automatisch als Reserve) und abschließbarer Reparaturschalter (Lasttrennschalter, ex-geschützt) zum sicheren Freischalten.',
       draw: (ctx, W, Hc) => {
@@ -307,7 +312,7 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
           { typ: 'wahl', label: 'Wahlschalter', wert: v.wahl, optionen: [['hand', 'HAND'], ['0', '0'], ['auto', 'AUTO']], fn: (w) => setWahl(G(), i, w, logA) },
           { typ: 'wahl', label: 'Reparaturschalter', wert: v.rep ? 'ein' : 'aus', optionen: [['ein', 'EIN'], ['aus', '0']], fn: (w) => { const m = setRep(G(), i, w === 'ein', logA); if (m) toast(m); } },
           { label: v.schloss ? 'Vorhängeschloss entfernen' : 'Vorhängeschloss anbringen (gegen Wiedereinschalten sichern)', fn: () => { const m = setSchloss(G(), i, !v.schloss, logA); if (m) toast(m); } },
-          { label: 'Störung quittieren', fn: () => toast(quittieren(G(), i, logA)) },
+          { label: 'Störung quittieren', fn: E('quitt', i, () => toast(quittieren(G(), i, logA))) },
           { label: 'Wirksamkeit der Freischaltung prüfen (Einschaltversuch)', fn: () => toast(einschaltversuch(G(), i, logA)) },
         ];
       } });
@@ -337,10 +342,10 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
     },
     actions: () => [
       { typ: 'titel', label: 'Motorschutzschalter (Einstellwert)' },
-      { typ: 'zahl', label: 'Motorschutz V1', wert: +G().g[0].ms.toFixed(1), min: 1, max: 20, einheit: 'A', fn: (v) => setMotorschutz(G(), 0, v, logA) },
-      { typ: 'zahl', label: 'Motorschutz V2', wert: +G().g[1].ms.toFixed(1), min: 1, max: 20, einheit: 'A', fn: (v) => setMotorschutz(G(), 1, v, logA) },
+      { typ: 'zahl', label: 'Motorschutz V1', wert: +G().g[0].ms.toFixed(1), min: 1, max: 20, einheit: 'A', fn: E('ms', 0, (v) => setMotorschutz(G(), 0, v, logA)) },
+      { typ: 'zahl', label: 'Motorschutz V2', wert: +G().g[1].ms.toFixed(1), min: 1, max: 20, einheit: 'A', fn: E('ms', 1, (v) => setMotorschutz(G(), 1, v, logA)) },
       { typ: 'titel', label: 'Instandsetzung durch Fachfirma' },
-      { label: 'Arbeitsfreigabe (Erlaubnisschein) für V1 ausstellen', fn: () => hooks.freigabe && setTimeout(() => hooks.freigabe(), 0) },
+      { label: 'Arbeitsfreigabe (Erlaubnisschein) für V1 ausstellen', fn: E('frg', 0, () => hooks.freigabe && setTimeout(() => hooks.freigabe(), 0)) },
     ] });
 
   // ---------------------------------------------------------------- Lüftung: Querlüftung (Zuluft unten West, Abluftventilator oben Ost)
@@ -363,9 +368,9 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
       senses(ctx, W, Hc, 'Hauptsammler zwischen Rohrbrücke und Station', sack ? ['Die Leitung hängt zwischen zwei Auflagern sichtbar durch,', 'das mittlere Auflager ist abgesackt und schief.', 'Gluckern und stoßweises Rauschen in der Leitung.'] : g.ws.prov ? ['Leitung provisorisch mit Kantholz unterbaut,', 'Gefälle zur Station wiederhergestellt.', 'Kein Gluckern mehr.'] : ['Leitung liegt auf allen Auflagern auf,', 'gleichmäßiges Gefälle zur Station.', 'Strömungsgeräusch unauffällig.'], true);
     },
     actions: () => [
-      { label: 'Gefälle prüfen (Wasserwaage / Schlauchwaage)', fn: () => { const g = G(), sack = g.ws.aktiv && !g.ws.prov; const t = sack ? 'Senke von ca. 60 cm zwischen den Auflagern, Gegengefälle von der Station weg.' : 'Gleichmäßiges Gefälle ca. 1,5 % zur Station.'; logA(`Hauptsammler Gefälle geprüft: ${t}`, 'messung'); toast(t); } },
+      { label: 'Gefälle prüfen (Wasserwaage / Schlauchwaage)', fn: () => { const g = G(), sack = g.ws.aktiv && !g.ws.prov; const t = sack ? 'Gegengefälle ca. −2 % von der Station weg, Senke von ca. 60 cm zwischen den Auflagern.' : 'Gleichmäßiges Gefälle ca. 1,5 % zur Station.'; logA(`Hauptsammler Gefälle geprüft: ${t}`, 'messung'); toast(t); } },
       { label: 'Leitung abhören', fn: () => { const g = G(), sack = g.ws.aktiv && !g.ws.prov; const t = sack ? 'Gluckern, stoßweises Rauschen im Takt der Druckschwankungen.' : 'Gleichmäßiges Strömungsrauschen.'; logA(`Hauptsammler abgehört: ${t}`, 'messung'); toast(t); } },
-      { label: 'Leitung provisorisch unterbauen (anheben)', fn: () => toast(wsUnterbauen(G(), logA)) },
+      { label: 'Leitung provisorisch unterbauen (anheben)', fn: E('ws', 0, () => toast(wsUnterbauen(G(), logA))) },
     ] });
   makeInst('gv_fk', { name: 'Bedienfeld Hochtemperaturfackel', tag: 'F 902', pos: [152.2, 1.25, -25.93], size: 0.36, aspect: 0.8,
     info: 'Hochtemperaturfackel mit geschlossener Brennkammer (≥ 1.000 °C). Sie verbrennt das Gas, das das BHKW nicht abnehmen kann.',
@@ -397,7 +402,7 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
     draw: (ctx, W, Hc) => { ctx.fillStyle = '#ecf0f1'; ctx.fillRect(0, 0, W, Hc); ctx.fillStyle = '#111'; ctx.font = `bold ${W * 0.15}px Arial`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(`Ltg. ${BRUNNEN.leitung}`, W / 2, Hc * 0.08); ctx.font = `${W * 0.13}px Arial`; ctx.fillText(`${Math.round(G().br.ventil)} % offen`, W / 2, Hc * 0.5); },
     detail: (ctx, W, Hc) => { const b = bw(); lcd(ctx, W, Hc, `${BRUNNEN.gs} · Leitung ${BRUNNEN.leitung} (${BRUNNEN.name})`, [`Regelarmatur ${Math.round(G().br.ventil)} % offen`, `p Sammelstation −${f1(b.pGs)} mbar`, `p Brunnen ca. −${f1(b.pB)} mbar`, b.o2 > 2 ? { t: `O2 ${f1(b.o2)} %  übersaugt`, c: '#ff7675' } : b.aus ? { t: 'Brunnen untersaugt', c: '#ffeaa7' } : `CH4 ${f1(b.ch4)} %  O2 ${f1(b.o2)} %`], { lcdH: 0.62, fs: 0.07 }); },
     actions: () => [
-      { typ: 'zahl', label: 'Stellung Regelarmatur', wert: Math.round(G().br.ventil), min: 0, max: 100, einheit: '% offen', fn: (v) => setBrunnenVentil(G(), v, logA) },
+      { typ: 'zahl', label: 'Stellung Regelarmatur', wert: Math.round(G().br.ventil), min: 0, max: 100, einheit: '% offen', fn: E('brunnen', 0, (v) => setBrunnenVentil(G(), v, logA)) },
       { label: 'Am Messstutzen der Leitung messen', fn: () => messeB(`${BRUNNEN.gs} Leitung ${BRUNNEN.leitung}`) },
       { label: 'Querschnitt durch Deponie und Brunnen ansehen', fn: () => hooks.querschnitt && hooks.querschnitt() },
     ] });

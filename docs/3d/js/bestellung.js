@@ -2,7 +2,7 @@
 // Aggregat, Menge, Angaben vom Typenschild und besondere Anforderungen. Jede Position wird protokolliert
 // und in sim.G.bestellungen abgelegt; die Missionen prüfen Artikelwahl, Ex-Anforderungen und Angaben.
 import { KATALOG, GEB, MOT } from './gas-modell.js';
-import { sim, logA } from './anlage-sim.js';
+import { sim, logA, eingriffGesperrt } from './anlage-sim.js';
 
 const $ = (id) => document.getElementById(id);
 const fe = (x) => x.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -16,7 +16,7 @@ export function initBestellung(ui) {
     $('bestListe').innerHTML = B.length ? `<table class="rpT"><tr><th>Pos.</th><th>Artikel</th><th>Menge</th><th>für</th><th class="n">€</th></tr>${B.map((b, i) => `<tr><td class="n">${i + 1}</td><td>${b.name}${b.typ ? `<div class="sub">Typenschild: ${b.typ}</div>` : ''}${b.anf ? `<div class="sub">Anforderungen: ${b.anf}</div>` : ''}</td><td class="n">${b.menge}</td><td>${b.fuer}</td><td class="n">${fe(b.preis * b.menge)}</td></tr>`).join('')}</table>` : '<div class="sub">Noch keine Positionen bestellt.</div>';
   };
   $('bestArt').onchange = () => { const a = KATALOG.find((x) => x.id === $('bestArt').value); $('bestInfo').textContent = a ? `${a.gr} · Listenpreis ${fe(a.preis)} € je Einheit` : ''; };
-  const open = () => { liste(); $('best').style.display = 'flex'; logA('Bestellformular geöffnet', 'blick'); };
+  const open = () => { const m = eingriffGesperrt('best', 0); if (m) { ui.toast(m); return; } liste(); $('best').style.display = 'flex'; logA('Bestellformular geöffnet', 'blick'); };
   $('bBest').onclick = open; ui.openBestellung = open;
   $('bestClose').onclick = () => { $('best').style.display = 'none'; };
   $('bestHilfe').onclick = () => ui.toast(`Gebläse: ${GEB.typ}, Serien-Nr. V1 ${GEB.snr[0]} · Motor: ${MOT.typ} – die Angaben stehen auf den Typenschildern vor Ort.`);
