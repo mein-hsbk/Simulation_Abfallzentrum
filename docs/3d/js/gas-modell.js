@@ -88,7 +88,7 @@ export const KATALOG = [
   { gr: 'Saugseite', id: 'fds_iib3', name: 'Flammenfilter-Einsatz DN 150, Explosionsgruppe IIB3, anderer Hersteller', preis: 1050, fehler: 'Baumusterprüfung gilt nur für die geprüfte Kombination aus Gehäuse und Filter – Fremdfilter unzulässig' },
   { gr: 'Saugseite', id: 'k1_siphon', name: 'Siphon-Einsatz für Kondensatabscheider K1', preis: 140 },
   { gr: 'Leitung', id: 'auflager', name: 'Rohrauflager mit Rohrschelle für PE-Leitung d 250, mit Betonschwelle (2 Stück)', preis: 180 },
-  { gr: 'Leitung', id: 'fremd_rohr', name: 'Fremdleistung Rohrleitungsbau: Auflager neu setzen, Gefälle ≥ 1 % zum Kondensatabscheider herstellen', preis: 1200 },
+  { gr: 'Leitung', id: 'fremd_rohr', name: 'Fremdleistung Rohrleitungsbau: Auflager neu setzen, Gefälle ≥ 2 % zum Kondensatabscheider herstellen', preis: 1200 },
   { gr: 'Station', id: 'gws', name: 'Gaswarnsensor CH₄ (Ersatz)', preis: 450 },
 ];
 
