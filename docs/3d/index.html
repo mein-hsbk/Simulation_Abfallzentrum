@@ -224,11 +224,11 @@
   <label for="bestArt">Artikel</label><select id="bestArt"></select><div id="bestInfo"></div>
   <div class="bestRow">
     <div><label for="bestMenge">Menge</label><input type="number" id="bestMenge" min="1" value="1"></div>
-    <div><label for="bestFuer">für Aggregat / Einbauort</label><select id="bestFuer"><option value="V1">Verdichter V1</option><option value="V2">Verdichter V2</option><option value="Station">Station (Saug-/Druckseite gemeinsam)</option><option value="Hauptsammler">Hauptsammler / Leitungsnetz</option></select></div>
+    <div><label for="bestFuer">für Aggregat / Einbauort</label><select id="bestFuer"><option value="V1">Gasgebläse V1</option><option value="V2">Gasgebläse V2</option><option value="Station">Station (Saug-/Druckseite gemeinsam)</option><option value="Hauptsammler">Hauptsammler / Leitungsnetz</option></select></div>
   </div>
   <label for="bestTyp">Typ und Serien-Nr. (vom Typenschild)</label><input type="text" id="bestTyp" autocomplete="off" placeholder="z. B. Hersteller, Typ, Serien-Nr.">
   <label for="bestAnf">Besondere Anforderungen / Hinweise an den Lieferanten</label><textarea id="bestAnf" placeholder="z. B. Ex-Kennzeichnung, Zone, Werkstoff, Abmessung"></textarea>
-  <label style="display:flex;gap:8px;align-items:center;color:#dfe6e9"><input type="checkbox" id="bestEil"> Eilt (Verdichter ohne Reserve)</label>
+  <label style="display:flex;gap:8px;align-items:center;color:#dfe6e9"><input type="checkbox" id="bestEil"> Eilt (Gebläse ohne Reserve)</label>
   <div class="bestBtns"><button class="btn on" id="bestOk">Position bestellen</button><button class="btn" id="bestHilfe">Wo finde ich die Angaben?</button></div>
   <div id="bestListe"></div>
 </div></div>
@@ -877,7 +877,7 @@ const spinGV = [];
   for (const z of [-34, -46]) box(g, 0.2, 2.1, 0.2, M.steelDark, 153.2, 0, z, 0, false);
   reg('gv', g, { name: 'Gasverdichterstation', kks: 'V1 / V2 · Fackel · BHKW',
     text: 'Zwei Drehkolbengebläse erzeugen den Unterdruck, mit dem das Gas aus dem Deponiekörper abgesaugt wird, und fördern es mit leichtem Überdruck zum Deponiegas-BHKW. Kann das BHKW kein Gas abnehmen, wird es in der Hochtemperaturfackel verbrannt. Die Station ist explosionsgefährdeter Bereich.',
-    rows: [['Verdichter', '2 × Drehkolbengebläse (1 Betrieb, 1 Reserve)'], ['Gasqualität', 'online CH₄, CO₂, O₂'], ['Verwertung', 'Deponiegas-BHKW (Strom, Wärme)'], ['Fackel', 'Hochtemperaturfackel, geschlossene Brennkammer'], ['Sicherheit', 'Ex-Bereich, Gaswarnanlage, Flammendurchschlagsicherung']],
+    rows: [['Gasgebläse', '2 × Drehkolbengebläse (1 Betrieb, 1 Reserve)'], ['Gasqualität', 'online CH₄, CO₂, O₂'], ['Verwertung', 'Deponiegas-BHKW (Strom, Wärme)'], ['Fackel', 'Hochtemperaturfackel, geschlossene Brennkammer'], ['Sicherheit', 'Ex-Bereich, Gaswarnanlage, Flammendurchschlagsicherung']],
     interior: true, walk: 'verdichter' });
 
   // ---------- Ausrüstung innen ----------
@@ -910,7 +910,7 @@ const spinGV = [];
     pipe(f, [X(6.6), 2.3, cz], [X(6.6), 2.6, cz], 0.14); pipe(f, [X(6.6), 2.6, cz], [X(5.1), 2.6, cz], 0.14);
     valve(f, X(5.8), 2.6, cz);
     subReg('gv_k', f, 'Kondensatabscheider', new THREE.Vector3(X(6.6), 3.15, cz + 0.7), { name: 'Gaseintritt und Kondensatabscheider', kks: 'K1',
-      text: 'Das aus dem Deponiekörper abgesaugte Gas ist wassergesättigt. Im Kondensatabscheider wird das ausfallende Kondensat abgetrennt und über einen Siphon abgeleitet, bevor das Gas zu den Verdichtern strömt.',
+      text: 'Das aus dem Deponiekörper abgesaugte Gas ist wassergesättigt. Im Kondensatabscheider wird das ausfallende Kondensat abgetrennt und über einen Siphon abgeleitet, bevor das Gas zu den Gebläsen strömt.',
       rows: [['Eintritt', 'Hauptsammler aus der Ringleitung'], ['Kondensat', 'Siphon → Sickerwasserfassung'], ['Armatur', 'Absperrklappe Gaseintritt']] });
   }
   // Flammendurchschlagsicherung
@@ -921,7 +921,7 @@ const spinGV = [];
     pipe(f, [xSS, 2.6, cz], [xSS, yS, cz], 0.14);
     subReg('gv_fds', f, 'Flammensperre', new THREE.Vector3(X(4.45), 3.1, cz), { name: 'Flammendurchschlagsicherung', kks: 'FDS',
       text: 'Verhindert, dass eine Flamme oder Explosion aus der Station in das Leitungsnetz und den Deponiekörper zurückschlagen kann. Weitere Sicherungen sitzen vor der Fackel und dem BHKW.',
-      rows: [['Bauart', 'Deflagrationssicherung mit Flammenfilter'], ['Einbau', 'saugseitig vor den Verdichtern']] });
+      rows: [['Bauart', 'Deflagrationssicherung mit Flammenfilter'], ['Einbau', 'saugseitig vor den Gebläsen']] });
   }
   // Saug- und Drucksammler, Ausgang zu Fackel / BHKW
   pipe(eq, [xSS, yS, Z(-2.2)], [xSS, yS, Z(2.2)], 0.14);
@@ -956,7 +956,7 @@ const spinGV = [];
     box(f, 0.08, 1.1, 0.08, M.steelDark, X(2.7), 0.15, pz, 0, false);
     box(f, 0.26, 0.34, 0.16, std(0xd9c27a), X(2.7), 1.2, pz, 0, false);
     const lmp = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), RUN[i] ? lampOn : lampOff); lmp.position.set(X(2.7), 1.48, pz + s * 0.1); f.add(lmp); INT.lamp[i] = lmp;
-    subReg(id, f, `V${i + 1}`, new THREE.Vector3(X(2.7), 2.0, pz), { name: `Gasverdichter V${i + 1} (Drehkolbengebläse)`, kks: `V${i + 1}`,
+    subReg(id, f, `V${i + 1}`, new THREE.Vector3(X(2.7), 2.0, pz), { name: `Gasgebläse V${i + 1} (Drehkolbengebläse)`, kks: `V${i + 1}`,
       text: 'Zwei gegenläufige Drehkolben fördern das Gas ohne innere Verdichtung von der Saug- zur Druckseite. Saugseitig entsteht der Unterdruck im Leitungsnetz, druckseitig der Vordruck für BHKW und Fackel. Ex-geschützte Ausführung mit Keilriemenantrieb, Saug- und Druckschalldämpfer und Rückschlagklappe.',
       rows: [['Bauart', 'Drehkolbengebläse (Roots-Prinzip), ex-geschützt'], ['Antrieb', 'Elektromotor über Keilriemen, drehzahlgeregelt'], ['Saugseite', 'Unterdruck im Gasnetz (typ. einige 10 mbar)'], ['Druckseite', 'Vordruck für BHKW / Fackel (typ. 100–200 mbar)']] });
     if (i === 1) INT.tags = [['Saugschalldämpfer', X(1.4), 1.95, z], ['Rückschlagklappe', X(0.4), 0.95, z - 0.2], ['Druckschalldämpfer', X(-1.6), 1.85, z],
@@ -982,7 +982,7 @@ const spinGV = [];
     for (let b2 = 0; b2 < 3; b2++) { const bl = new THREE.Mesh(boxGeo, M.steel); bl.scale.set(0.03, 0.6, 0.1); bl.rotation.x = b2 * Math.PI / 3; fan.add(bl); }
     spinGV.push([fan, 'x']);
     subReg('gv_sa', f, 'Schaltanlage', new THREE.Vector3(X(5.6), 2.55, Z(-D / 2 + 0.45)), { name: 'Schaltanlage und Gaswarnanlage', kks: 'Steuerung · GWA',
-      text: 'Steuerung der Verdichter, der Fackel und der Gasübergabe an das BHKW. Die Gaswarnanlage überwacht den Raum mit Sensoren an der Decke (Methan ist leichter als Luft) und schaltet bei Gaskonzentration die Zwangslüftung zu und die Anlage ab.',
+      text: 'Steuerung der Gebläse, der Fackel und der Gasübergabe an das BHKW. Die Gaswarnanlage überwacht den Raum mit Sensoren an der Decke (Methan ist leichter als Luft) und schaltet bei Gaskonzentration die Zwangslüftung zu und die Anlage ab.',
       rows: [['Gaswarnanlage', 'CH₄-Sensoren, Alarm- und Abschaltschwellen'], ['Lüftung', 'Zwangslüftung, ex-geschützt'], ['Ex-Schutz', 'Ex-Zonen innerhalb der Station']] });
     INT.tags.push({ t: 'Gaswarnsensor', v: new THREE.Vector3(X(-5.5), 3.65, Z(-D / 2 + 0.2)) }, { t: 'Lüfter', v: new THREE.Vector3(X(W / 2 - 0.2), 3.4, Z(2.4)) });
   }
@@ -1093,7 +1093,7 @@ legend.innerHTML = Object.values(FLOW).map(f => `<div><i style="background:#${ne
 
 // ------------------------------------------------------------------ UI
 const TOUR = ['waage', 'sortier', 'bunker', 'kessel', 'rgr', 'kamin', 'ez', 'schlacke', 'kst', 'verg', 'kompost', 'deponie', 'gas', 'gv', 'sw', 'verw'];
-const SHORT = { waage: 'Waage', sortier: 'Sortierung', bunker: 'Bunker', kessel: 'MVA', rgr: 'RGR', kamin: 'Kamin', ez: 'Energiezentrale', schlacke: 'Schlacke', kst: 'KS-Trocknung', verg: 'Vergärung', kompost: 'Kompost', deponie: 'Deponie DK II', gas: 'Gasbrunnen/GS', gv: 'Gasverdichter', sw: 'SWS-1/SB-1', verw: 'Verwaltung' };
+const SHORT = { waage: 'Waage', sortier: 'Sortierung', bunker: 'Bunker', kessel: 'MVA', rgr: 'RGR', kamin: 'Kamin', ez: 'Energiezentrale', schlacke: 'Schlacke', kst: 'KS-Trocknung', verg: 'Vergärung', kompost: 'Kompost', deponie: 'Deponie DK II', gas: 'Gasbrunnen/GS', gv: 'Gasverdichterstation', sw: 'SWS-1/SB-1', verw: 'Verwaltung' };
 const labelBox = document.getElementById('labels');
 for (const id of TOUR) { const el = document.createElement('div'); el.className = 'lbl'; el.textContent = SHORT[id]; el.addEventListener('click', e => { e.stopPropagation(); select(id, true); }); labelBox.appendChild(el); comps[id].el = el; }
 for (const id of INT.subs) { const el = document.createElement('div'); el.className = 'lbl'; el.textContent = comps[id].short; el.style.display = 'none'; el.addEventListener('click', e => { e.stopPropagation(); select(id, false); }); labelBox.appendChild(el); comps[id].el = el; }

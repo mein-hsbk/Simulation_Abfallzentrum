@@ -21,7 +21,7 @@ export const MOT = {
 export const RIEMEN = '3 × SPZ 1250 Lw, elektrisch leitfähig nach ISO 1813 (satzgleich)';
 export const EXZONEN = [
   'Zone 2: gesamter Verdichterraum',
-  'Zone 1: 1 m um Verdichter, Kondensatabscheider, Flammendurchschlagsicherung, Flansche und Armaturen',
+  'Zone 1: 1 m um die Gebläse, Kondensatabscheider, Flammendurchschlagsicherung, Flansche und Armaturen',
   'Zone 1: Innenraum gasführender Teile (im Normalbetrieb Gas über der OEG; Lufteinbruch nur gelegentlich – O₂-Überwachung, Abschaltung bei 6 Vol-%)',
   'Explosionsgruppe IIA (Methan) · Temperaturklasse mind. T3 (wegen H₂S, Zündtemperatur ≈ 270 °C)',
   'Betriebsmittel in Zone 1: Gerätekategorie 2G (Gb)',
@@ -47,12 +47,12 @@ export const KARTEN = {
     siphon: 'Siphon des Kondensatabscheiders leer – Luft wird angesaugt',
     riemen_locker: 'Keilriemen zu locker (Gleitschlupf)',
     rsk: 'Rückschlagklappe druckseitig flattert (Feder gebrochen)' } },
-  G3: { kurz: 'Verdichter laut / heiß', titel: 'Verdichter V1 läuft auffällig laut bzw. heiß', ursachen: {
+  G3: { kurz: 'Gebläse laut / heiß', titel: 'Gasgebläse V1 läuft auffällig laut bzw. heiß', ursachen: {
     lager: 'Lagerschaden in der Gebläsestufe',
     oel: 'Ölstand in der Gebläsestufe zu niedrig',
     schalld: 'Druckschalldämpfer zugesetzt (Dämmstoff durch Kondensat gequollen)',
     druckklappe: 'Druckseitige Absperrklappe von V1 nach Wartung nicht ganz geöffnet' } },
-  G4: { kurz: 'Motorschutz ausgelöst', titel: 'Verdichter V1 in Störung – Motorschutz ausgelöst, V2 hat übernommen', ursachen: {
+  G4: { kurz: 'Motorschutz ausgelöst', titel: 'Gasgebläse V1 in Störung – Motorschutz ausgelöst, V2 hat übernommen', ursachen: {
     wicklung: 'Isolationsfehler in der Motorwicklung',
     luefter: 'Lüfterrad des Motors gebrochen – Motor überhitzt (Kaltleiter)',
     einstellung: 'Motorschutzschalter zu niedrig eingestellt' } },
@@ -244,7 +244,7 @@ function stepKurz(G, dt, log) {
   if (!run.length) { G.stillT += dt; G.vDiffus += PG.Q_POT * 0.6 * h; }
   // Gaswarnanlage im Raum (Entspannung ins Freie, aber Ablass/Undichtheit)
   G.gw = approach(G.gw, G.g.some((x) => x.ent && (x.hs > 2 || x.hd > 2)) ? 14 : 0, 60, dt);
-  // Raumluftüberwachung (DGUV Regel 114-004, 5.3.3): Voralarm 10 % UEG → Zwangslüftung, Hauptalarm 20 % UEG → Verdichter aus
+  // Raumluftüberwachung (DGUV Regel 114-004, 5.3.3): Voralarm 10 % UEG → Zwangslüftung, Hauptalarm 20 % UEG → Gebläse aus
   if (G.gw > 10 && G.lueft !== 'zwang') { G.lueft = 'zwang'; log && log('Gaswarnanlage Voralarm: Zwangslüftung Verdichterraum EIN', 'sys'); }
   if (G.gw < 4 && G.lueft === 'zwang') { G.lueft = 'grund'; log && log('Gaswarnanlage: Konzentration unter Rückschaltwert, Zwangslüftung AUS (Grundlüftung)', 'sys'); }
   if (G.gw > 20) G.g.forEach((x, i) => { if (x.run || !x.stoer) { x.stoer = 'Gaswarnanlage Hauptalarm'; x.run = false; } });
@@ -252,7 +252,7 @@ function stepKurz(G, dt, log) {
   if (G.g.some((x) => x.run) && (G.o2 > 6 || G.ch4 < 25)) {
     const grund = G.o2 > 6 ? `O₂ ${G.o2.toFixed(1).replace('.', ',')} Vol-% > 6 Vol-%` : `CH₄ ${G.ch4.toFixed(1).replace('.', ',')} Vol-% < 25 Vol-%`;
     G.g.forEach((x) => { if (x.run) { x.stoer = 'Sicherheitsabschaltung Gasanalyse'; x.run = false; } });
-    log && log(`Sicherheitsabschaltung Gasförderung: ${grund} – Verdichter AUS`, 'sys');
+    log && log(`Sicherheitsabschaltung Gasförderung: ${grund} – Gebläse AUS`, 'sys');
   }
 
   const al = (key, aktiv, text, klasse) => {
@@ -265,10 +265,10 @@ function stepKurz(G, dt, log) {
   al('puls', dauer('puls', G.puls > 9, 90), 'Deponiegas: Druckschwankungen Saugsammler PI 801', 'W');
   al('pulsd', dauer('pulsd', G.pulsD > 16, 90), 'Deponiegas: Druckschwankungen Gasabgabe PI 803', 'W');
   al('o2', G.o2 > 2.5, 'Deponiegas: QI 802 Sauerstoff hoch', G.o2 > 4 ? 'A' : 'W');
-  al('aus', !run.length, 'Deponiegas: Gasabsaugung ausgefallen – kein Verdichter in Betrieb', 'A');
+  al('aus', !run.length, 'Deponiegas: Gasabsaugung ausgefallen – kein Gebläse in Betrieb', 'A');
   al('bhkw', G.bhkw !== 'betrieb', 'Deponiegas: BHKW außer Betrieb', 'W');
   al('gw', G.gw > 10, 'Deponiegas: Gaswarnanlage Verdichterraum Voralarm (10 % UEG) – Zwangslüftung EIN', 'A');
-  al('gw2', G.gw > 20, 'Deponiegas: Gaswarnanlage Verdichterraum HAUPTALARM (20 % UEG) – Verdichter AUS', 'A');
+  al('gw2', G.gw > 20, 'Deponiegas: Gaswarnanlage Verdichterraum HAUPTALARM (20 % UEG) – Gebläse AUS', 'A');
   al('ch4', G.g.some((x) => x.run) && G.ch4 < 30, 'Deponiegas: QI 801 Methangehalt niedrig (Voralarm 30 Vol-%)', 'W');
   al('sab', G.g.some((x) => x.stoer === 'Sicherheitsabschaltung Gasanalyse'), 'Deponiegas: Sicherheitsabschaltung Gasanalyse (O₂ > 6 % / CH₄ < 25 %)', 'A');
   G.g.forEach((x, i) => {
@@ -306,7 +306,7 @@ export function setWahl(G, i, w, log) { const x = G.g[i]; if (x.wahl === w) retu
 export function setRep(G, i, ein, log) {
   const x = G.g[i]; if (x.rep === ein) return;
   if (ein && x.schloss) return 'Reparaturschalter ist mit Vorhängeschloss gesichert – erst Schloss entfernen.';
-  x.rep = ein; log(`${vName(i)} Reparaturschalter ${ein ? 'EIN' : 'AUS (0)'}${!ein && x.run ? ' – Verdichter lief noch' : ''}`);
+  x.rep = ein; log(`${vName(i)} Reparaturschalter ${ein ? 'EIN' : 'AUS (0)'}${!ein && x.run ? ' – Gebläse lief noch' : ''}`);
 }
 export function setSchloss(G, i, an, log) {
   const x = G.g[i]; if (an && x.rep) return 'Erst Reparaturschalter auf 0 stellen, dann sichern.';
@@ -321,12 +321,12 @@ export function einschaltversuch(G, i, log) {
 export function setKlappe(G, i, seite, pos, log) {
   const x = G.g[i], k = seite === 's' ? 'hs' : 'hd', alt = x[k]; x[k] = clamp(pos, 0, 100);
   if (x[k] > 2) { x.n2 = false; x.gasMess = null; }   // wieder mit Gas beaufschlagt
-  log(`${vName(i)} ${seite === 's' ? 'Saugklappe HV 8' + (i + 1) + '1' : 'Druckklappe HV 8' + (i + 1) + '2'} ${Math.round(alt)} → ${Math.round(x[k])} % offen${x.run ? ' (Verdichter läuft)' : ''}`);
+  log(`${vName(i)} ${seite === 's' ? 'Saugklappe HV 8' + (i + 1) + '1' : 'Druckklappe HV 8' + (i + 1) + '2'} ${Math.round(alt)} → ${Math.round(x[k])} % offen${x.run ? ' (Gebläse läuft)' : ''}`);
 }
 export function setEnt(G, i, auf, log) {
   const x = G.g[i]; x.ent = auf;
   const warn = auf && (x.hs > 2 || x.hd > 2) ? ' – ACHTUNG: Klappen nicht geschlossen, Gas strömt über die Abblaseleitung ab!' : '';
-  log(`${vName(i)} Entspannungsventil (Abblaseleitung über Dach) ${auf ? 'geöffnet' : 'geschlossen'}${warn}${auf && x.run ? ' – Verdichter läuft!' : ''}`);
+  log(`${vName(i)} Entspannungsventil (Abblaseleitung über Dach) ${auf ? 'geöffnet' : 'geschlossen'}${warn}${auf && x.run ? ' – Gebläse läuft!' : ''}`);
 }
 export function quittieren(G, i, log) {
   const x = G.g[i]; if (!x.stoer) return 'Keine Störung anstehend.';
@@ -390,10 +390,10 @@ export function gaswarngeraet(G, log) {
   return 'Gaswarngerät eingeschaltet und am Kragen befestigt: CH₄ 0 % UEG, O₂ 20,9 %, H₂S 0 ppm. Die Anzeige bleibt oben rechts eingeblendet.';
 }
 export function anmelden(G, an, log) {
-  if (G.angemeldet === an) return an ? 'Du bist bereits angemeldet.' : 'Du bist nicht angemeldet.';
+  if (G.angemeldet === an) return an ? 'Sie sind bereits angemeldet.' : 'Sie sind nicht angemeldet.';
   G.angemeldet = an;
   log(an ? 'Per Ex-Funkgerät bei der Leitwarte angemeldet: Arbeiten in der Gasverdichterstation (Alleinarbeit, Rückmeldung alle 30 min)' : 'Per Ex-Funkgerät bei der Leitwarte abgemeldet: Arbeiten in der Gasverdichterstation beendet');
-  return an ? 'Leitwarte: „Verstanden, Anmeldung Gasverdichterstation. Melde dich spätestens in 30 Minuten wieder.“' : 'Leitwarte: „Abmeldung verstanden.“';
+  return an ? 'Leitwarte: „Verstanden, Anmeldung Gasverdichterstation. Melden Sie sich spätestens in 30 Minuten wieder.“' : 'Leitwarte: „Abmeldung verstanden.“';
 }
 // Vorbereitung zum Öffnen gasführender Teile (TRBS 1112 Teil 1): spülen und Gasfreiheit messen
 export function n2Spuelen(G, i, log) {
@@ -405,8 +405,8 @@ export function n2Spuelen(G, i, log) {
 }
 export function gasfreiMessen(G, i, log) {
   const x = G.g[i];
-  if (!G.gaswarn) return 'Dafür brauchst du ein eingeschaltetes Gaswarngerät mit Pumpe/Schlauch.';
-  if (x.hs > 2 || x.hd > 2 || !x.ent) { log(`${vName(i)} Gasmessung am Spülanschluss: Verdichter nicht abgesperrt/entspannt – Messung nicht aussagefähig`); return 'Der Verdichter ist nicht abgesperrt und entspannt – eine Messung ist so nicht aussagefähig.'; }
+  if (!G.gaswarn) return 'Dafür brauchen Sie ein eingeschaltetes Gaswarngerät mit Pumpe/Schlauch.';
+  if (x.hs > 2 || x.hd > 2 || !x.ent) { log(`${vName(i)} Gasmessung am Spülanschluss: Gebläse nicht abgesperrt/entspannt – Messung nicht aussagefähig`); return 'Das Gebläse ist nicht abgesperrt und entspannt – eine Messung ist so nicht aussagefähig.'; }
   const f = gwgMessFaktor(G);
   const r = x.n2 ? { ch4: Math.round(3 * f), o2: 0.6 } : { ch4: null, o2: 0.4 };
   x.gasMess = { ...r, t: G.t };
@@ -453,7 +453,7 @@ export function messung(G, i, art, log) {
   }
   if (art === 'hoeren') {
     let t;
-    if (!x.run) t = 'Verdichter steht – nichts zu hören.';
+    if (!x.run) t = 'Gebläse steht – nichts zu hören.';
     else if (u === 'lager') t = 'Mahlendes, rumpelndes Geräusch an der Gebläsestufe, Lagerdeckel heiß.';
     else if (u === 'oel') t = 'Hartes, metallisches Laufgeräusch an der Zahnradseite (Getriebe).';
     else if (u === 'riemen_defekt' || (u === 'riemen_locker' && !x.gespannt)) t = 'Quietschen am Riementrieb, besonders bei Lastwechseln; Drehzahl der Gebläsewelle schwankt hörbar.';

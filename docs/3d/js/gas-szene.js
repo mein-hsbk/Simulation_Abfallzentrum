@@ -156,7 +156,7 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
     ctx.fillStyle = '#d63031'; ctx.fillText('●  Sie sind hier', m, Hc - m * 1.3);
   }
   makeInst('gv_gw', { name: 'Gaswarnanlage Verdichterraum', tag: 'GWA', pos: [X(-3.2), 1.7, cz - 3.72], size: 0.34, aspect: 0.7,
-    info: 'Ortsfeste Gaswarnanlage mit zwei CH₄-Sensoren unter der Decke (Methan ist leichter als Luft), Statusanzeige außen am Eingang. Voralarm 10 % UEG (≈ 0,44 Vol-%): Zwangslüftung ein, Meldung Leitwarte. Hauptalarm 20 % UEG: Verdichter aus, nicht ex-geschützte Betriebsmittel spannungsfrei, Hupe/Blitzleuchte, Lüftung läuft weiter (ex-geschützt). Bei Ausfall oder Störung eines Sensors wird ebenfalls Alarm ausgelöst.',
+    info: 'Ortsfeste Gaswarnanlage mit zwei CH₄-Sensoren unter der Decke (Methan ist leichter als Luft), Statusanzeige außen am Eingang. Voralarm 10 % UEG (≈ 0,44 Vol-%): Zwangslüftung ein, Meldung Leitwarte. Hauptalarm 20 % UEG: Gebläse aus, nicht ex-geschützte Betriebsmittel spannungsfrei, Hupe/Blitzleuchte, Lüftung läuft weiter (ex-geschützt). Bei Ausfall oder Störung eines Sensors wird ebenfalls Alarm ausgelöst.',
     draw: (ctx, W, Hc) => { const v = G().gw; lcd(ctx, W, Hc, 'Gaswarnanlage', [`Sensor 1  ${f0(v)} % UEG`, `Sensor 2  ${f0(v * 0.8)} % UEG`, v > 20 ? { t: 'HAUPTALARM', c: '#ff7675' } : v > 10 ? { t: 'VORALARM', c: '#fdcb6e' } : 'Normalbetrieb', `Lüftung: ${G().lueft === 'zwang' ? 'ZWANGSLÜFTUNG' : 'Grundlüftung'}`], { lcdH: 0.6, fs: 0.085 }); } });
   makeInst('gv_ga', { name: 'Gasanalyse Deponiegas', tag: 'QI 801/802', pos: [X(-6.5), 1.4, cz - 3.29], size: 0.42, aspect: 0.62,
     info: 'Kontinuierliche Gasanalyse am Drucksammler (Infrarot für CH₄/CO₂, elektrochemisch für O₂). Steigt O₂ über 2,5 Vol-%, wird irgendwo Luft angesaugt – im Netz durch zu hohen Unterdruck oder an einer Undichtheit in der Station.',
@@ -164,7 +164,7 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
 
   // ---------------------------------------------------------------- Saugseite gemeinsam: PI 801, Kondensatabscheider, FDS
   makeInst('gv_pi801', { name: 'Manovakuummeter Saugsammler (Eintritt Station)', tag: 'PI 801', pos: [X(7.9), 1.78, cz + 0.24], size: 0.2, round: true,
-    info: 'Unterdruck am Eintritt des Hauptsammlers in die Station, vor Kondensatabscheider und Flammendurchschlagsicherung. Auf diesen Wert regelt PIC 801 (Sollwert −35 mbar) über die Drehzahl des Verdichters.',
+    info: 'Unterdruck am Eintritt des Hauptsammlers in die Station, vor Kondensatabscheider und Flammendurchschlagsicherung. Auf diesen Wert regelt PIC 801 (Sollwert −35 mbar) über die Drehzahl des Gebläses.',
     draw: (ctx, W) => gauge(ctx, W, { min: -100, max: 0, ticks: 5, unit: 'mbar', tag: 'PI 801', val: -G().pn + noise(0.4, 1) }) });
   makeInst('gv_k1', { name: 'Kondensatabscheider K1 mit Siphon (Tauchtasse)', tag: 'K1', pos: [X(6.6), 1.0, cz + 0.52], size: 0.2, aspect: 1.8, res: 128,
     info: 'Abscheider für das im Gas mitgeführte Kondensat. Das Kondensat läuft über einen Siphon (Tauchtasse mit Sperrwasser) ab. Der Abscheider steht unter Unterdruck: Den Ablasshahn nur bei stehender Absaugung öffnen, sonst wird Luft angesaugt. Ein leerer Siphon lässt ebenfalls Luft in den Gasweg.',
@@ -260,21 +260,21 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
         { label: 'Isolationswiderstand messen (freigeschaltet)', fn: () => toast(messung(G(), i, 'iso', logA)) },
       ] });
     makeInst(`gv_pis${i}`, { name: `Manovakuummeter vor ${nr}`, tag: `PI 8${i + 1}1`, pos: [X(1.78), 1.95, z0 + s * 0.2], rotY: ry, size: 0.18, round: true,
-      info: 'Unterdruck direkt vor dem Verdichter (nach Saugklappe). Der Unterschied zu PI 801 ist der Druckverlust von Kondensatabscheider, Flammendurchschlagsicherung und Saugklappe.',
+      info: 'Unterdruck direkt vor dem Gebläse (nach Saugklappe). Der Unterschied zu PI 801 ist der Druckverlust von Kondensatabscheider, Flammendurchschlagsicherung und Saugklappe.',
       draw: (ctx, W) => gauge(ctx, W, { min: -250, max: 0, ticks: 5, unit: 'mbar', tag: `PI 8${i + 1}1`, val: -x().pin + (x().run ? noise(1, 3 + i) : 0), red: [-250, -150] }) });
     makeInst(`gv_pid${i}`, { name: `Manometer Druckseite ${nr}`, tag: `PI 8${i + 1}2`, pos: [X(-1.0), 0.95, z0 + s * 0.2], rotY: ry, size: 0.18, round: true,
-      info: 'Überdruck nach dem Verdichter (vor Rückschlagklappe und Druckschalldämpfer). Saug- plus Druckseite ergibt die Druckerhöhung; das Sicherheitsventil öffnet bei 350 mbar.',
+      info: 'Überdruck nach dem Gebläse (vor Rückschlagklappe und Druckschalldämpfer). Saug- plus Druckseite ergibt die Druckerhöhung; das Sicherheitsventil öffnet bei 350 mbar.',
       draw: (ctx, W) => gauge(ctx, W, { min: 0, max: 400, ticks: 4, unit: 'mbar', tag: `PI 8${i + 1}2`, val: x().pout + (x().run ? noise(2, 7 + i) : 0), red: [330, 400] }) });
     makeInst(`gv_rk${i}`, { name: `Rückschlagklappe Druckseite ${nr}`, tag: `RK 8${i + 1}4`, pos: [X(0.4), 0.56, z0 + s * 0.165], rotY: ry, size: 0.14, aspect: 0.8, res: 128,
       info: 'Rückschlagklappe direkt hinter der Gebläsestufe (unter dem Riemenschutz sichtbar). Sie verhindert, dass beim Stillstand oder bei der Reserve Gas von der Druckseite zurückströmt und das Gebläse rückwärts dreht. Eine gebrochene Feder lässt die Klappe flattern: Klappern im Sekundentakt und Druckschwankungen auf der Druckseite.',
       draw: plate(`RK 8${i + 1}4`, '#bdc3c7'),
       detail: (ctx, W, Hc) => {
         const v = x(), flat = i === 0 && G().ursache === 'rsk' && v.run;
-        senses(ctx, W, Hc, `Rückschlagklappe ${nr}`, v.run ? (flat ? ['Lautes Klappern im Sekundentakt.', 'Gehäuse vibriert spürbar,', 'Zeiger PI 8' + (i + 1) + '2 zittert stark.'] : ['Klappe offen, gleichmäßiges Strömungsgeräusch.', 'Kein Klappern.']) : ['Verdichter steht – Klappe geschlossen.', 'Keine Undichtheit hörbar.'], v.run);
+        senses(ctx, W, Hc, `Rückschlagklappe ${nr}`, v.run ? (flat ? ['Lautes Klappern im Sekundentakt.', 'Gehäuse vibriert spürbar,', 'Zeiger PI 8' + (i + 1) + '2 zittert stark.'] : ['Klappe offen, gleichmäßiges Strömungsgeräusch.', 'Kein Klappern.']) : ['Gebläse steht – Klappe geschlossen.', 'Keine Undichtheit hörbar.'], v.run);
       },
-      actions: () => [{ label: 'Abhören (Stethoskop am Gehäuse)', fn: () => { const v = x(), flat = i === 0 && G().ursache === 'rsk' && v.run; const t = !v.run ? 'Verdichter steht – nichts zu hören.' : flat ? 'Hartes Klappern im Sekundentakt – Klappe flattert.' : 'Gleichmäßiges Strömungsgeräusch.'; logA(`${nr} Rückschlagklappe abgehört: ${t}`, 'messung'); toast(t); } }] });
+      actions: () => [{ label: 'Abhören (Stethoskop am Gehäuse)', fn: () => { const v = x(), flat = i === 0 && G().ursache === 'rsk' && v.run; const t = !v.run ? 'Gebläse steht – nichts zu hören.' : flat ? 'Hartes Klappern im Sekundentakt – Klappe flattert.' : 'Gleichmäßiges Strömungsgeräusch.'; logA(`${nr} Rückschlagklappe abgehört: ${t}`, 'messung'); toast(t); } }] });
     makeInst(`gv_ti${i}`, { name: `Thermometer Druckgas ${nr}`, tag: `TI 8${i + 1}2`, pos: [X(-1.95), 2.3, z0 + s * 0.15], rotY: ry, size: 0.16, round: true,
-      info: 'Druckgastemperatur nach dem Verdichter. Steigt mit der Druckerhöhung und mit innerem Rückstrom (Verschleiß). Warnung ab 75 °C, Abschaltung bei 100 °C.',
+      info: 'Druckgastemperatur nach dem Gebläse. Steigt mit der Druckerhöhung und mit innerem Rückstrom (Verschleiß). Warnung ab 75 °C, Abschaltung bei 100 °C.',
       draw: (ctx, W) => gauge(ctx, W, { min: 0, max: 120, ticks: 6, unit: '°C', tag: `TI 8${i + 1}2`, val: x().td, red: [100, 120] }) });
     const klappe = (id, seite, tag, name, pos, info) => makeInst(id, { name, tag, pos, rotY: ry, size: 0.18, aspect: 0.7, res: 128, info,
       draw: (ctx, W, Hc) => {
@@ -288,10 +288,10 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
         { label: 'Ganz öffnen', fn: E('klappe', i, () => setKlappe(G(), i, seite, 100, logA)) },
         { label: 'Schließen', fn: E('klappe', i, () => setKlappe(G(), i, seite, 0, logA)) },
       ] });
-    klappe(`gv_hs${i}`, 's', `HV 8${i + 1}1`, `Saugklappe ${nr}`, [X(2.3), 1.55, z0 + s * 0.25], 'Absperrklappe in der Saugleitung des Verdichters. Im Betrieb ganz offen. Zum Absperren nach der Druckklappe schließen.');
-    klappe(`gv_hd${i}`, 'd', `HV 8${i + 1}2`, `Druckklappe ${nr}`, [X(-2.4), 2.12, z0 + s * 0.25], 'Absperrklappe in der Druckleitung zum Drucksammler. Im Betrieb ganz offen. Zum Absperren zuerst schließen – sie trennt den Verdichter vom Druck der Gasabgabe.');
+    klappe(`gv_hs${i}`, 's', `HV 8${i + 1}1`, `Saugklappe ${nr}`, [X(2.3), 1.55, z0 + s * 0.25], 'Absperrklappe in der Saugleitung des Gebläses. Im Betrieb ganz offen. Zum Absperren nach der Druckklappe schließen.');
+    klappe(`gv_hd${i}`, 'd', `HV 8${i + 1}2`, `Druckklappe ${nr}`, [X(-2.4), 2.12, z0 + s * 0.25], 'Absperrklappe in der Druckleitung zum Drucksammler. Im Betrieb ganz offen. Zum Absperren zuerst schließen – sie trennt das Gebläse vom Druck der Gasabgabe.');
     makeInst(`gv_ent${i}`, { name: `Entspannungsventil ${nr} (Abblaseleitung über Dach)`, tag: `V 8${i + 1}3`, pos: [X(-1.3), 1.42, z0 + s * 0.4], rotY: ry, size: 0.15, aspect: 0.6, res: 128,
-      info: 'Entspannt den abgesperrten Verdichter über die Abblaseleitung ins Freie. Erst öffnen, wenn Saug- und Druckklappe geschlossen sind – sonst strömt Gas aus dem Netz ab.',
+      info: 'Entspannt das abgesperrte Gebläse über die Abblaseleitung ins Freie. Erst öffnen, wenn Saug- und Druckklappe geschlossen sind – sonst strömt Gas aus dem Netz ab.',
       draw: (ctx, W, Hc) => { const a = x().ent; ctx.fillStyle = a ? '#ffeaa7' : '#ecf0f1'; ctx.fillRect(0, 0, W, Hc); ctx.fillStyle = '#111'; ctx.font = `bold ${W * 0.15}px Arial`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`V 8${i + 1}3`, W / 2, Hc * 0.3); ctx.font = `${W * 0.14}px Arial`; ctx.fillText(a ? 'offen' : 'zu', W / 2, Hc * 0.72); },
       actions: () => [{ typ: 'wahl', label: 'Entspannungsventil', wert: x().ent ? 'auf' : 'zu', optionen: [['zu', 'ZU'], ['auf', 'AUF']], fn: E('ent', i, (v) => setEnt(G(), i, v === 'auf', logA)) },
         { typ: 'titel', label: 'Vorbereitung zum Öffnen (Spülanschluss)' },
@@ -320,7 +320,7 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
 
   // ---------------------------------------------------------------- Steuerung / Schaltanlage
   makeInst('gv_st', { name: 'Steuerung Gasverdichterstation', tag: 'Steuerung', pos: [X(5.6), 1.5, cz - 3.31], size: 0.62, aspect: 0.8,
-    info: 'Steuerung der Verdichter: Unterdruckregelung PIC 801 über die FU-Frequenz des Führungsverdichters, automatische Umschaltung auf den Reserveverdichter, Motorschutzschalter (Einstellwert = Bemessungsstrom laut Typenschild) und Störungsspeicher.',
+    info: 'Steuerung der Gebläse: Unterdruckregelung PIC 801 über die FU-Frequenz des Führungsgebläses, automatische Umschaltung auf den Reservegebläse, Motorschutzschalter (Einstellwert = Bemessungsstrom laut Typenschild) und Störungsspeicher.',
     draw: (ctx, W, Hc) => {
       const g = G(), z = (i) => { const v = g.g[i]; return `${vName(i)} ${WAHL[v.wahl].padEnd(4)} ${v.stoer ? 'STÖRUNG' : !v.rep ? 'Rep.-Sch.0' : v.run ? `${f1(v.f)} Hz ${f1(v.amp)} A` : 'bereit'}`; };
       lcd(ctx, W, Hc, 'Steuerung Verdichterstation', [`PIC 801 Ist −${f1(g.pn)} mbar`, `      Soll −${g.sp} mbar`, `FI 801 ${f0(g.q)} Nm³/h`, z(0), z(1)], { lcdH: 0.62, fs: 0.062 });

@@ -19,7 +19,7 @@ const fe = (x) => x.toLocaleString('de-DE', { maximumFractionDigits: 0 });
 // Diagrammvorlagen für den Bericht (Daten: sim.G.hist)
 const CH = {
   pn: { titel: 'Unterdruck Saugsammler PI 801 und Druck Gasabgabe', einheit: 'mbar', src: 'G', min: 0, max: 120, serien: [{ key: 'pn', label: 'PI 801 Unterdruck (Soll 35)', farbe: '#e1a100' }, { key: 'pd', label: 'Druck Gasabgabe [mbar] ÷ 2', farbe: '#2e86de', f: 0.5, strich: true }] },
-  q: { titel: 'Gasmenge FI 801 und Frequenz der Verdichter', einheit: 'Nm³/h bzw. Hz × 4', src: 'G', min: 0, max: 260, serien: [{ key: 'q', label: 'FI 801 [Nm³/h]', farbe: '#00a8b5' }, { key: 'f1', label: 'FU V1 [Hz × 4]', farbe: '#d63031', f: 4, strich: true }, { key: 'f2', label: 'FU V2 [Hz × 4]', farbe: '#6c5ce7', f: 4, strich: true }] },
+  q: { titel: 'Gasmenge FI 801 und Frequenz der Gebläse', einheit: 'Nm³/h bzw. Hz × 4', src: 'G', min: 0, max: 260, serien: [{ key: 'q', label: 'FI 801 [Nm³/h]', farbe: '#00a8b5' }, { key: 'f1', label: 'FU V1 [Hz × 4]', farbe: '#d63031', f: 4, strich: true }, { key: 'f2', label: 'FU V2 [Hz × 4]', farbe: '#6c5ce7', f: 4, strich: true }] },
   td: { titel: 'Druckgastemperatur TI 812 / TI 822', einheit: '°C', src: 'G', min: 20, max: 110, serien: [{ key: 'td1', label: 'TI 812 (V1)', farbe: '#d63031' }, { key: 'td2', label: 'TI 822 (V2)', farbe: '#6c5ce7' }] },
   gas: { titel: 'Gasbeschaffenheit QI 801 / QI 802', einheit: 'Vol-%', src: 'G', min: 0, max: 60, serien: [{ key: 'ch4', label: 'CH4', farbe: '#1e8e5a' }, { key: 'o2', label: 'O2 × 5', farbe: '#d63031', f: 5 }] },
   strom: { titel: 'Motorstrom und BHKW-Leistung', einheit: 'A bzw. kW ÷ 10', src: 'G', min: 0, max: 40, serien: [{ key: 'i1', label: 'Strom V1 [A]', farbe: '#d63031' }, { key: 'i2', label: 'Strom V2 [A]', farbe: '#6c5ce7', strich: true }, { key: 'pel', label: 'BHKW P el [kW ÷ 10]', farbe: '#0097a7', f: 0.1 }] },
@@ -28,9 +28,9 @@ const CHARTS = { G1: [CH.pn, CH.q, CH.td], G2: [CH.pn, CH.q, CH.gas], G3: [CH.td
 
 // ------------------------------------------------------------------ Störungskarten
 const SYMPTOM = {
-  G1: 'Die Leitwarte meldet „PI 801 Unterdruck Saugsammler zu gering“ und „FU V1 an Maximalfrequenz“. Der Verdichter V1 läuft mit 55 Hz, trotzdem wird der Sollwert von −35 mbar nicht erreicht; das BHKW bekommt weniger Gas als üblich.',
+  G1: 'Die Leitwarte meldet „PI 801 Unterdruck Saugsammler zu gering“ und „FU V1 an Maximalfrequenz“. Das Gasgebläse V1 läuft mit 55 Hz, trotzdem wird der Sollwert von −35 mbar nicht erreicht; das BHKW bekommt weniger Gas als üblich.',
   G2: 'Seit dem Morgen schwanken Unterdruck und Gasmenge an der Verdichterstation. Die Leitwarte meldet „Druckschwankungen“. Das BHKW-Personal beschwert sich über unruhigen Gasdruck.',
-  G3: 'Ein Kollege berichtet, dass der Verdichter V1 auffällig laut läuft bzw. sehr heiß wird. In der Leitwarte ist die Druckgastemperatur von V1 erhöht.',
+  G3: 'Ein Kollege berichtet, dass das Gasgebläse V1 auffällig laut läuft bzw. sehr heiß wird. In der Leitwarte ist die Druckgastemperatur von V1 erhöht.',
   G4: 'In der Leitwarte steht „V1 Störung“ an. Die Reserve V2 hat automatisch übernommen und hält den Unterdruck. V1 soll wieder verfügbar gemacht werden.',
 };
 // Hinweise zur Bestellung: Anforderungen, die genannt sein sollten
@@ -59,8 +59,8 @@ const artikel = (id) => KATALOG.find((a) => a.id === id);
 // Prüfschritte
 function chkSymptom(k) {
   if (k === 'G1') return [
-    ['Unterdruck am Eintritt und vor V1 verglichen (PI 801 / PI 811)', () => hat(/angesehen: PI 801/) && hat(/angesehen: PI 811/), 'Der Unterschied zwischen PI 801 und PI 811 ist der Druckverlust von Kondensatabscheider, Flammendurchschlagsicherung und Saugklappe – er zeigt, ob das Problem vor dem Verdichter liegt.'],
-    ['Kondensatabscheider K1 und Differenzdruck der FDS (PDI 803) geprüft', () => hat(/angesehen: K1/) && hat(/angesehen: PDI 803/), 'Gemeinsame Bauteile der Saugseite: Ein voller Abscheider oder ein zugesetzter Flammenfilter drosselt beide Verdichter gleichermaßen.'],
+    ['Unterdruck am Eintritt und vor V1 verglichen (PI 801 / PI 811)', () => hat(/angesehen: PI 801/) && hat(/angesehen: PI 811/), 'Der Unterschied zwischen PI 801 und PI 811 ist der Druckverlust von Kondensatabscheider, Flammendurchschlagsicherung und Saugklappe – er zeigt, ob das Problem vor dem Gebläse liegt.'],
+    ['Kondensatabscheider K1 und Differenzdruck der FDS (PDI 803) geprüft', () => hat(/angesehen: K1/) && hat(/angesehen: PDI 803/), 'Gemeinsame Bauteile der Saugseite: Ein voller Abscheider oder ein zugesetzter Flammenfilter drosselt beide Gebläse gleichermaßen.'],
     ['Stellung der Saugklappe HV 811 geprüft', () => hat(/angesehen: HV 811/), 'Nach Wartungsarbeiten nicht ganz geöffnete Klappen sind eine häufige und schnell auszuschließende Ursache.'],
     ['Drehzahl der Gebläsewelle gemessen und mit der Motordrehzahl verglichen', () => hat(/V1 Drehzahl Gebläsewelle/), 'Ein Drehkolbengebläse fördert proportional zur Drehzahl. Dreht die Gebläsewelle langsamer als Motor × Übersetzung, rutschen die Riemen; stimmt die Drehzahl, liegt der Fehler in der Stufe oder auf der Saugseite.'],
   ];
@@ -69,7 +69,7 @@ function chkSymptom(k) {
     ['Gasanalyse (O₂) kontrolliert', () => hat(/angesehen: QI 801/), 'Steigender Sauerstoff zeigt, dass irgendwo Luft angesaugt wird – z. B. über einen leeren Siphon.'],
     ['Kondensatabscheider und Siphon begutachtet', () => hat(/angesehen: K1/), 'Fehlendes Sperrwasser im Siphon oder ein überfüllter Abscheider verursachen ebenfalls unruhigen Unterdruck.'],
     ['Hauptsammler außerhalb der Station begutachtet', () => hat(/angesehen: Hauptsammler/), 'Sackt eine Leitung ab, entsteht ein Wassersack: Das Gas drückt sich stoßweise durch das Kondensat – typisch sind gleichmäßige, langsame Schwankungen.'],
-    ['V1 abgehört bzw. Riementrieb oder Rückschlagklappe geprüft', () => hat(/V1 abgehört/) || hat(/V1 Riementrieb begutachtet/) || hat(/V1 Rückschlagklappe abgehört/), 'Quietschen am Riementrieb oder Klappern an der Rückschlagklappe grenzen die Ursache am Verdichter ein.'],
+    ['V1 abgehört bzw. Riementrieb oder Rückschlagklappe geprüft', () => hat(/V1 abgehört/) || hat(/V1 Riementrieb begutachtet/) || hat(/V1 Rückschlagklappe abgehört/), 'Quietschen am Riementrieb oder Klappern an der Rückschlagklappe grenzen die Ursache am Gebläse ein.'],
   ];
   if (k === 'G3') return [
     ['V1 abgehört', () => hat(/V1 abgehört/), 'Das Geräuschbild (mahlend, metallisch-hart, gepresst) unterscheidet Lager-, Getriebe- und Gegendruckprobleme.'],
@@ -108,12 +108,12 @@ const chkVorOrt = (u) => {
   const c = [['Ursache vor Ort beseitigt', behoben, 'Die Ursache lag nicht an einem defekten Bauteil und konnte ohne Ersatzteil behoben werden.']];
   if (u === 'riemen_locker') c.push(...chkFreischalten('Vor dem Öffnen des Riemenschutzes'));
   if (u === 'wassersack') c.push(...chkBestellung(u));
-  c.push(['V1 wieder in AUTO und betriebsbereit', () => bereit(0), 'Nach der Beseitigung muss der Führungsverdichter wieder im Automatikbetrieb laufen (Reparaturschalter EIN, Klappen offen, Riemenschutz montiert).'],
+  c.push(['V1 wieder in AUTO und betriebsbereit', () => bereit(0), 'Nach der Beseitigung muss das Führungsgebläse wieder im Automatikbetrieb laufen (Reparaturschalter EIN, Klappen offen, Riemenschutz montiert).'],
     ['Reserve V2 betriebsbereit (AUTO, Reparaturschalter EIN, beide Klappen offen)', () => bereit(1), 'Zum Kontrollgang gehört die Reserve: Sie muss jederzeit übernehmen können.']);
   return c;
 };
 const chkFreischalten = (wann = '') => [
-  [`${wann ? wann + ': ' : ''}V1 am Wahlschalter abgeschaltet, bevor der Reparaturschalter betätigt wurde`, () => hat(/V1 Reparaturschalter AUS/) && !hat(/V1 Reparaturschalter AUS \(0\) – Verdichter lief noch/), 'Der Reparaturschalter ist ein Lasttrennschalter zum Sichern, kein Betriebsschalter – im Ex-Bereich soll er nicht unter Last geschaltet werden.'],
+  [`${wann ? wann + ': ' : ''}V1 am Wahlschalter abgeschaltet, bevor der Reparaturschalter betätigt wurde`, () => hat(/V1 Reparaturschalter AUS/) && !hat(/V1 Reparaturschalter AUS \(0\) – Gebläse lief noch/), 'Der Reparaturschalter ist ein Lasttrennschalter zum Sichern, kein Betriebsschalter – im Ex-Bereich soll er nicht unter Last geschaltet werden.'],
   ['Reparaturschalter V1 auf 0 und mit Vorhängeschloss gesichert', () => hat(/V1 Reparaturschalter mit Vorhängeschloss/), 'Gegen Wiedereinschalten sichern (2. Sicherheitsregel).'],
   ['Wirksamkeit der Freischaltung geprüft (Einschaltversuch)', () => hat(/V1 Einschaltversuch \(Wahlschalter HAND\): Antrieb läuft nicht an/), 'Erst der Einschaltversuch zeigt, dass wirklich der richtige Antrieb freigeschaltet ist.'],
 ];
@@ -121,7 +121,7 @@ const chkAusser = () => [
   ['Reserve V2 vor der Umschaltung geprüft und betriebsbereit (beide Klappen offen)', () => bereit(1) || (V(1).hs > 95 && V(1).hd > 95 && V(1).run), 'Erst wenn die Reserve sicher fördern kann, darf V1 außer Betrieb gehen – nach Wartungen auch die Klappenstellungen kontrollieren.'],
   ['V2 hat nachweislich Gas gefördert (FI 801 ≥ 180 Nm³/h)', () => V(1).qMax >= 180, 'Kontrolle an FI 801 und PI 801: Hält die Reserve den Unterdruck?'],
   ...chkFreischalten(),
-  ['Erst Druck-, dann Saugklappe von V1 geschlossen', () => { const d = pidx(/V1 Druckklappe HV 812 \d+ → 0 %/), s = pidx(/V1 Saugklappe HV 811 \d+ → 0 %/); return d >= 0 && s > d; }, 'Die Druckklappe trennt den Verdichter vom Druck der Gasabgabe; danach wird saugseitig abgesperrt.'],
+  ['Erst Druck-, dann Saugklappe von V1 geschlossen', () => { const d = pidx(/V1 Druckklappe HV 812 \d+ → 0 %/), s = pidx(/V1 Saugklappe HV 811 \d+ → 0 %/); return d >= 0 && s > d; }, 'Die Druckklappe trennt das Gebläse vom Druck der Gasabgabe; danach wird saugseitig abgesperrt.'],
   ['V1 über die Abblaseleitung entspannt, ohne Gas aus dem Netz abzublasen', () => hat(/V1 Entspannungsventil .*geöffnet/) && !hat(/V1 Entspannungsventil .*geöffnet – ACHTUNG/), 'Erst wenn beide Klappen geschlossen sind, wird der eingeschlossene Gasinhalt gefahrlos über Dach entspannt.'],
 ];
 function chkBestellung(u) {
@@ -141,32 +141,32 @@ const chkEnde = () => { const G = sim.G; return [
   ['Riemenschutz nie am laufenden oder ungesicherten Antrieb geöffnet', () => !hat(/Riemenschutz abgenommen – /) && !hat(/läuft ohne Riemenschutz/), 'Offener Riementrieb nur bei gesichertem Stillstand – Einzugsgefahr.'],
   ['Kein Lufteinbruch durch Bedienung (K1 nicht unter Unterdruck abgelassen, nicht bei offenen Klappen entspannt)', () => !hat(/Luft wird angesaugt/) && !hat(/ACHTUNG: Klappen nicht geschlossen/), 'Luft im Deponiegas bildet ein explosionsfähiges Gemisch und kann im Deponiekörper Brände auslösen.'],
   ['Gasabsaugung lief durchgehend (kein Ausfall über 2 min)', () => G.stillT < 120, 'Ohne Absaugung tritt Deponiegas diffus aus (Methan ist rund 28-mal klimaschädlicher als CO₂) und kann in Gebäude und Schächte wandern.'],
-  ['Keine Abschaltung durch Übertemperatur', () => !hat(/Abschaltung: Druckgastemperatur/) && !hat(/Kaltleiter hat ausgelöst/), 'Übertemperatur zeigt, dass ein Verdichter gegen einen zu hohen Widerstand gelaufen ist (z. B. geschlossene Druckklappe).'],
+  ['Keine Abschaltung durch Übertemperatur', () => !hat(/Abschaltung: Druckgastemperatur/) && !hat(/Kaltleiter hat ausgelöst/), 'Übertemperatur zeigt, dass ein Gebläse gegen einen zu hohen Widerstand gelaufen ist (z. B. geschlossene Druckklappe).'],
   ['Meldung an die Schichtleitung abgegeben', () => hat(/^MELDUNG an Schichtleitung/), 'Befund, festgestellte Ursache, Maßnahmen, Zustand von V1/V2 und bestellte Ersatzteile.']]; };
 function gasChecks() {
   const G = sim.G, u = U0(), fix = VOR_ORT_BEHEBBAR.includes(u) || u === 'wassersack';
   const c = [...chkSymptom(G.karte), ...chkDiagnose()];
   if (fix) return [...c, ...chkVorOrt(u), ...chkEnde()];
-  if (u === 'fds') return [...c, ...chkBestellung(u), ['Absaugung aufrechterhalten (kein Verdichter ohne Not abgeschaltet)', () => G.g.some((x) => x.run), 'Die FDS liegt in der gemeinsamen Saugleitung – die Reserve hilft nicht. Bis zum Tausch läuft die Absaugung mit verminderter Leistung weiter.'], ...chkEnde()];
+  if (u === 'fds') return [...c, ...chkBestellung(u), ['Absaugung aufrechterhalten (kein Gebläse ohne Not abgeschaltet)', () => G.g.some((x) => x.run), 'Die FDS liegt in der gemeinsamen Saugleitung – die Reserve hilft nicht. Bis zum Tausch läuft die Absaugung mit verminderter Leistung weiter.'], ...chkEnde()];
   return [...c, ...chkAusser(), ...chkFreigabe(), ...chkBestellung(u), ...chkEnde()];
 }
 const zust = (x) => x.stoer ? `Störung (${x.stoer})` : !x.rep ? `Rep.-Sch. 0${x.schloss ? ', gesichert' : ''}` : x.run ? `Betrieb ${f1(x.f)} Hz, ${WAHL[x.wahl]}` : `bereit, ${WAHL[x.wahl]}`;
 
 function gasMission(karte, art = 'karte') {
   const zufall = art === 'zufall';
-  const ziel = 'Stelle die Ursache vor Ort fest und melde den Befund an die Leitwarte (Ursache mit zwei Belegen: Messstelle, Ist-Wert, Normalwert) – vorher wird nichts verstellt, behoben oder bestellt. Kann sie ohne Ersatzteil beseitigt werden, tu das. Sonst nimm die baugleiche Reserve V2 sicher in Betrieb, nimm V1 ex-gerecht außer Betrieb und bestelle das passende Ersatzteil – unter Beachtung der Anforderungen im Ex-Bereich (Explosionsschutzdokument, Typenschilder). Gib zum Schluss eine Meldung an die Schichtleitung ab.';
+  const ziel = 'Stellen Sie die Ursache vor Ort fest und melden Sie den Befund an die Leitwarte (Ursache mit zwei Belegen: Messstelle, Ist-Wert, Normalwert) – vorher wird nichts verstellt, behoben oder bestellt. Kann sie ohne Ersatzteil beseitigt werden, tun Sie das. Sonst nehmen Sie die baugleiche Reserve V2 sicher in Betrieb, nehmen V1 ex-gerecht außer Betrieb und bestellen das passende Ersatzteil – unter Beachtung der Anforderungen im Ex-Bereich (Explosionsschutzdokument, Typenschilder). Geben Sie zum Schluss eine Meldung an die Schichtleitung ab.';
   const symptom = `Gasverdichterstation der Deponie, Schichtbeginn. ${SYMPTOM[karte]}`;
   return {
-    id: zufall ? 'gas_zufall' : `gas_${karte}`, titel: zufall ? 'Störung Gasverdichter (Zufallskarte)' : `Gasverdichter: ${KARTEN[karte].kurz}`, karte, gas: karte,
+    id: zufall ? 'gas_zufall' : `gas_${karte}`, titel: zufall ? 'Störung Gasverdichterstation (Zufallskarte)' : `Gasverdichterstation: ${KARTEN[karte].kurz}`, karte, gas: karte,
     bereich: 'Deponiegasabsaugung · Instandhaltung', dauer: '30–45 min', stufe: 3, start: 'verdichter', vorlauf: 2, speed: 5,
-    auftrag: zufall ? `An der Deponiegas-Verdichterstation ist eine Störung am Drehkolbengebläse V1 aufgetreten (eine zufällige Störungskarte wird beim Start gezogen). ${ziel}` : `${symptom} ${ziel}`,
+    auftrag: zufall ? `An der Deponiegas-Verdichterstation ist eine Störung am Gasgebläse V1 (Drehkolbengebläse) aufgetreten (eine zufällige Störungskarte wird beim Start gezogen). ${ziel}` : `${symptom} ${ziel}`,
     auftragStart: `${symptom} ${ziel}`,
     bedien: 'Die Ursache wird bei jedem Start zufällig gezogen; der Missionsbericht nennt sie. Ohne Abschlusscode der Begehung läuft die Mission im Erkundungsmodus (ein Befundversuch, kein Bericht).',
     szenario() { const G = sim.G, u = U0(); return `Karte ${KARTEN[G.karte].titel} – Ursache: ${KARTEN[G.karte].ursachen[u]}${G.falle ? ' · Falle aktiv: Druckklappe HV 822 der Reserve V2 war geschlossen' : ''}`; },
     checks: gasChecks,
     werte: () => { const G = sim.G; return [['Unterdruck PI 801', `−${f1(G.pn)}`, 'mbar'], ['Gasmenge FI 801', f0(G.q), 'Nm³/h'], ['O₂ QI 802', f1(G.o2), 'Vol-%'], ['CH₄ QI 801', f1(G.ch4), 'Vol-%'], ['V1', zust(G.g[0]), ''], ['V2', zust(G.g[1]), ''], ['BHKW P el', f0(G.pel), 'kW'], ['Bestellwert', fe(G.bestellungen.reduce((s, b) => s + b.preis * b.menge, 0)), '€']]; },
     charts: CHARTS[karte],
-    kennzahl: () => { const G = sim.G, w = G.bestellungen.reduce((s, b) => s + b.preis * b.menge, 0); return `Seit Missionsstart abgesaugt ${f0(G.vGas)} Nm³ Deponiegas, Energiebedarf der Verdichter ${f1(G.eKwh)} kWh.${G.vDiffus > 0.5 ? ` Während des Absaugungsausfalls diffus entwichen ≈ ${f0(G.vDiffus)} Nm³ (≈ ${f0(G.vDiffus * PG.CH4 / 100 * 0.717 * 28)} kg CO₂-Äquivalent).` : ''}${w ? ` Bestellwert: ${fe(w)} €.` : ''}`; },
+    kennzahl: () => { const G = sim.G, w = G.bestellungen.reduce((s, b) => s + b.preis * b.menge, 0); return `Seit Missionsstart abgesaugt ${f0(G.vGas)} Nm³ Deponiegas, Energiebedarf der Gebläse ${f1(G.eKwh)} kWh.${G.vDiffus > 0.5 ? ` Während des Absaugungsausfalls diffus entwichen ≈ ${f0(G.vDiffus)} Nm³ (≈ ${f0(G.vDiffus * PG.CH4 / 100 * 0.717 * 28)} kg CO₂-Äquivalent).` : ''}${w ? ` Bestellwert: ${fe(w)} €.` : ''}`; },
     hinweise: () => {
       const G = sim.G, h = [], u = U0(), fix = VOR_ORT_BEHEBBAR.includes(u);
       h.push(`Gezogene Karte: ${KARTEN[G.karte].titel}. Tatsächliche Ursache: ${KARTEN[G.karte].ursachen[u]}.`);
@@ -181,10 +181,10 @@ function gasMission(karte, art = 'karte') {
       if (fix && hat(/V1 Reparaturschalter AUS/) && u !== 'riemen_locker') h.push('Die Ursache war vor Ort behebbar – eine Außerbetriebnahme von V1 war nicht nötig.');
       if (G.falle) h.push(hat(/V2 Druckklappe HV 822 0 → /) ? 'Die nach der Wartung geschlossene Druckklappe der Reserve V2 wurde erkannt und geöffnet.' : 'Die Druckklappe HV 822 der Reserve V2 war nach der Wartung geschlossen geblieben und wurde nicht geöffnet.');
       if (hat(/V2 Abschaltung: Druckgastemperatur/)) h.push('V2 lief gegen die geschlossene Druckklappe (Sicherheitsventil bläst ab) und wurde wegen Übertemperatur abgeschaltet.');
-      if (hat(/Verdichter lief noch/)) h.push('Ein Reparaturschalter wurde unter Last ausgeschaltet.');
+      if (hat(/Gebläse lief noch/)) h.push('Ein Reparaturschalter wurde unter Last ausgeschaltet.');
       if (hat(/Riemenschutz abgenommen – /)) h.push(`Der Riemenschutz wurde abgenommen, obwohl der Antrieb nicht gesichert war (${erstes(/Riemenschutz abgenommen – /).text.split(' – ')[1]}).`);
       if (hat(/Luft wird angesaugt/)) h.push('Der Kondensatabscheider wurde bei laufender Absaugung abgelassen – dabei wurde Luft in den Gasweg gesaugt.');
-      if (hat(/ACHTUNG: Klappen nicht geschlossen/)) h.push('Ein Verdichter wurde bei offenen Klappen entspannt – Deponiegas strömte über die Abblaseleitung ab.');
+      if (hat(/ACHTUNG: Klappen nicht geschlossen/)) h.push('Ein Gebläse wurde bei offenen Klappen entspannt – Deponiegas strömte über die Abblaseleitung ab.');
       if (G.stillT > 0) h.push(`Die Gasabsaugung stand insgesamt ${f0(G.stillT / 60)} min (Simulationszeit).`);
       if (hat(/Störung .* quittiert/) && (u === 'wicklung' || u === 'luefter')) h.push('Die Störung wurde quittiert, ohne die Ursache zu beseitigen – bei einem Motorschaden schaltet der Schutz erneut ab.');
       if (u === 'riemen_defekt' && hat(/V1 Keilriemen nachgespannt/)) h.push('Nachspannen beseitigt verschlissene Riemen nicht.');
@@ -200,12 +200,12 @@ function gasMission(karte, art = 'karte') {
 export const MISSIONEN = [
   {
     id: 'begehung', begehung: true, titel: 'Begehung der Gasverdichterstation (Stationenlernen)', bereich: 'Gasverdichterstation · Pflicht vor den Störungsmissionen', dauer: 'ca. 4–5 UStd', stufe: 1,
-    auftrag: `Geht den Gasweg in fester Reihenfolge ab – ${ST.length} Stationen vom Zugang über Gasbrunnen, Sammelstation und Saugseite bis zu Verdichter, Steuerung, Reserve und Verwertung. An jeder Station lest ihr Werte ab, messt und beantwortet Fragen mit Infoblatt, Datenblatt und Betriebsanleitung. Die Werte braucht ihr später für die Störungssuche.`,
+    auftrag: `Gehen Sie den Gasweg in fester Reihenfolge ab – ${ST.length} Stationen vom Zugang über Gasbrunnen, Sammelstation und Saugseite bis zu Gasgebläse, Steuerung, Reserve und Verwertung. An jeder Station lesen Sie Werte ab, messen und beantworten Fragen mit Infoblatt, Datenblatt und Betriebsanleitung. Die Werte brauchen Sie später für die Störungssuche.`,
     bedien: 'Der Fortschritt wird im Browser gespeichert; nach jeder Station erscheint ein Code (Gruppenname + Code) für den Wechsel an einen anderen Rechner. Eingriffe in die Anlage sind gesperrt, Freischalten von V1 (Station 7) ist erlaubt. Der Abschlusscode S8-… schaltet die Störungsmissionen mit Bericht frei; ohne ihn laufen sie im Erkundungsmodus (ein Befundversuch, kein Bericht).',
   },
   {
     id: 'frei', titel: 'Freies Üben', bereich: 'Gasverdichterstation', dauer: 'offen', stufe: 1, start: 'verdichter', vorlauf: 2,
-    auftrag: 'Normalbetrieb ohne Störung. Begehe die Gasverdichterstation, lies die Vor-Ort-Instrumente ab und vergleiche sie mit der Leitwarte. Wie groß sind die Druckverluste zwischen PI 801 und PI 811? Welche Ex-Kennzeichnung tragen Gebläse und Motor?',
+    auftrag: 'Normalbetrieb ohne Störung. Begehen Sie die Gasverdichterstation, lesen Sie die Vor-Ort-Instrumente ab und vergleichen Sie sie mit der Leitwarte. Wie groß sind die Druckverluste zwischen PI 801 und PI 811? Welche Ex-Kennzeichnung tragen Gebläse und Motor?',
     checks: [],
     werte: () => { const G = sim.G; return [['Unterdruck PI 801', `−${f1(G.pn)}`, 'mbar'], ['Gasmenge FI 801', f0(G.q), 'Nm³/h'], ['CH₄', f1(G.ch4), 'Vol-%'], ['BHKW P el', f0(G.pel), 'kW'], ['V1', zust(G.g[0]), '']]; },
     charts: [CH.pn, CH.q],

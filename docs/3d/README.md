@@ -56,7 +56,7 @@ Missionsmenü zeigt nur Hinweise zur Durchführung, der Bericht nennt das gezoge
 ## Begehung als Stationenlernen (`js/stationen.js`)
 
 Missionskarte „Begehung der Gasverdichterstation (Stationenlernen)“, Pflicht vor den Störungsmissionen. Acht Stationen in
-fester Reihenfolge: 1 Zugang und Sicherheit · 2 Gasbrunnen GB 1.03 · 3 GS 1 und Hauptsammler · 4 Saugseite · 5 Verdichter V1 ·
+fester Reihenfolge: 1 Zugang und Sicherheit · 2 Gasbrunnen GB 1.03 · 3 GS 1 und Hauptsammler · 4 Saugseite · 5 Gasgebläse V1 ·
 6 Steuerung · 7 Reserve V2 und sicheres Freischalten · 8 Gasanalyse und Verwertung. Je Station Aufgaben im Panel links
 (Werte ablesen/messen, Handlungen in der Anlage, Fragen zu Infoblatt, Datenblatt und Betriebsanleitung); geprüft wird gegen
 die laufende Simulation. Instrumente und Schnellsprünge späterer Stationen sind gesperrt („Gehen Sie erst zu Station …“).

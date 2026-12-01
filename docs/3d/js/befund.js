@@ -67,7 +67,7 @@ export function befundPruefen(u, belege) {
     const m = MESS[x.k], nr = `Beleg ${k + 1}`;
     if (!erlaubt.includes(x.k)) { f.push(`${nr}: Diese Messstelle belegt die gewählte Ursache nicht.`); return; }
     const ist = m.ist();
-    if (ist == null) { f.push(`${nr}: Dieser Wert lässt sich im jetzigen Zustand der Anlage nicht belegen (noch nicht gemessen bzw. Verdichter steht).`); return; }
+    if (ist == null) { f.push(`${nr}: Dieser Wert lässt sich im jetzigen Zustand der Anlage nicht belegen (noch nicht gemessen bzw. Gebläse steht).`); return; }
     if (x.ist == null || Math.abs(vgl(m, x.ist) - vgl(m, ist)) > tolI(m, ist)) { f.push(`${nr}: Der Ist-Wert stimmt nicht mit der Anlage überein – noch einmal ablesen bzw. messen.`); return; }
     const n = normW(m);
     if (x.normal == null || Math.abs(vgl(m, x.normal) - vgl(m, n)) > m.tn) { f.push(`${nr}: Der Normalwert stimmt nicht mit dem Normalbetrieb überein.`); return; }

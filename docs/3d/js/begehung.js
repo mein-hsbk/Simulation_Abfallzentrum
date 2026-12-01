@@ -4,7 +4,7 @@ import * as THREE from 'three';
 
 export const STATIONEN = {
   verdichter: { n: "Verdichterstation", p: [161.2, -47.6, 160.2, -44] },
-  verdichterInnen: { n: "Verdichter V1/V2", p: [162.5, -39.6, 166, -40.6] },
+  verdichterInnen: { n: "Gasgebläse V1/V2", p: [162.5, -39.6, 166, -40.6] },
   kondensat: { n: "Kondensatabscheider", p: [170.2, -38.7, 171.6, -40] },
   schaltanlage: { n: "Schaltanlage", p: [169.3, -40.4, 169.6, -43.6] },
   hauptsammler: { n: "Hauptsammler", p: [182.6, -37.6, 181.4, -40] },
