@@ -722,6 +722,7 @@ const comp = [];
 }
 
 // ------------------------------------------------------------------ DEPONIEGASERFASSUNG
+let GS_VENTIL = { x: 206.55, z: -149.06 };     // Regelarmatur der Leitung zu GB 1.03 an GS 1 (für die Begehung)
 const INT = { subs: [], pick: [], low: [], roof: null, eq: null, tags: [] };
 const spinGV = [];
 {
@@ -739,33 +740,73 @@ const spinGV = [];
     for (let k = 0; k <= 12; k++) { const a = a0 + k / 12 * Math.PI / 2; ring.push([rc + sx * hx + R * Math.cos(a), sz * hx + R * Math.sin(a)]); }
   ring.push(ring[0]);
   const ringSeg = [];
-  const skip = (x, z) => Math.hypot(x - 205, z - 256) < 22;       // Querung Rampe / SWS-1 erdverlegt
+  const GSP = [[207, -150], [207, 110], [380, -333], [640, -333]];
   for (let i = 0; i < ring.length - 1; i++) {
     const [x0, z0] = ring[i], [x1, z1] = ring[i + 1], L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(L / 6));
     for (let k = 0; k < n; k++) {
       const xa = x0 + (x1 - x0) * k / n, za = z0 + (z1 - z0) * k / n, xb = x0 + (x1 - x0) * (k + 1) / n, zb = z0 + (z1 - z0) * (k + 1) / n;
-      if (skip(xa, za) || skip(xb, zb)) continue;
+      if (Math.hypot(xa - 205, za - 256) < 22 || Math.hypot(xb - 205, zb - 256) < 22) continue;
+      const nGS = (x, z) => GSP.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < 4.8);
+      if (nGS(xa, za) || nGS(xb, zb) || nGS((xa + xb) / 2, (za + zb) / 2)) {       // an der Sammelstation unterbrechen
+        for (let q = 0; q < 24; q++) { const ua = q / 24, ub = (q + 1) / 24, pa = [xa + (xb - xa) * ua, za + (zb - za) * ua], pb = [xa + (xb - xa) * ub, za + (zb - za) * ub];
+          if (!nGS(...pa) && !nGS(...pb)) ringSeg.push(tubeOf([new THREE.Vector3(pa[0], 0.6, pa[1]), new THREE.Vector3(pb[0], 0.6, pb[1])], 0.2)); }
+        if (!nGS(xa, za)) ib('slp', boxGeo, sleeper, xa, 0.2, za, 0.5, 0.4, 0.5, 0, false);
+        continue;
+      }
       ringSeg.push(tubeOf([new THREE.Vector3(xa, 0.6, za), new THREE.Vector3(xb, 0.6, zb)], 0.2));
       ib('slp', boxGeo, sleeper, xa, 0.2, za, 0.5, 0.4, 0.5, 0, false);
     }
   }
   const ringMesh = new THREE.Mesh(mergeGeometries(ringSeg), peM); ringMesh.castShadow = true; g.add(ringMesh);
-  // Gassammelstationen
+  // Gassammelstationen liegen in der Ringleitung (x = 207 bzw. z = −333)
   const ST = [['GS 1', 207, -150, Math.PI / 2], ['GS 2', 207, 110, Math.PI / 2], ['GS 3', 380, -333, 0], ['GS 4', 640, -333, 0]];
-  const stM = std(0x7d868c, { r: 0.5, m: 0.4 });
-  for (const [nm, x, z, ry] of ST) {
+  // Gasbrunnen auf den rekultivierten Altabschnitten + Anschlussleitungen
+  const WELLS = [], lines = [], ANS = ST.map(() => []);
+  for (let gx = 0; gx < 14; gx++) for (let gz = 0; gz < 14; gz++) {
+    const x = DEP.x0 + 35 + gx * 48 + (gz % 2) * 24, z = DEP.z0 + 35 + gz * 48;
+    const d = depD(x, z); if (d < 14 || activeArea(x - 30, z - 30) ) continue;
+    let bd = 1e9, rd = 1e9; for (let i = 1; i < RAMP.length; i++) { const [ax, az] = RAMP[i - 1], [bx, bz] = RAMP[i]; const t2 = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2))); rd = Math.min(rd, Math.hypot(x - ax - t2 * (bx - ax), z - az - t2 * (bz - az))); }
+    if (rd < 14) continue;
+    WELLS.push([x, z]);
+    let best = 0; ST.forEach((S2, si) => { const dd = Math.hypot(S2[1] - x, S2[2] - z); if (dd < bd) { bd = dd; best = si; } });
+    ANS[best].push([x, z]);
+  }
+  // Anschlussleitungen PE d 90 erdverlegt (frostfrei, Gefälle zur Sammelstation): sichtbar sind nur die Austritte
+  // an der Station, die Fallrohre am Brunnenkopf und gelbe Trassenmarker entlang der Leitung.
+  const stM = std(0x7d868c, { r: 0.5, m: 0.4 }), markM = std(0xf1c40f, { r: 0.5 }), marks = [];
+  ST.forEach(([nm, x, z, ry], si) => {
     const st = new THREE.Group(); st.position.set(x, 0, z); st.rotation.y = ry; g.add(st);
+    const c = Math.cos(ry), sn = Math.sin(ry), loc = (wx, wz) => [(wx - x) * c - (wz - z) * sn, (wx - x) * sn + (wz - z) * c];   // Welt → lokal
     box(st, 8, 0.2, 4.2, M.concrete, 0, 0, 0);
     const mf = cyl(st, 0.22, 0.22, 6.4, stM, 0, 0, 0, 12); mf.rotation.z = Math.PI / 2; mf.position.y = 1.0;
-    for (let k = 0; k < 10; k++) {
-      const xx = -2.8 + k * 0.62;
-      cyl(st, 0.07, 0.07, 1.0, peM, xx, 0.2, -0.9, 8).rotation.x = Math.PI / 2;
-      st.children[st.children.length - 1].position.set(xx, 0.9, -0.95);
+    // Ringleitung tritt an beiden Enden in den Sammelbalken ein
+    for (const sx of [-1, 1]) st.add(new THREE.Mesh(tubeOf([new THREE.Vector3(sx * 4.8, 0.6, 0), new THREE.Vector3(sx * 3.9, 0.6, 0), new THREE.Vector3(sx * 3.55, 1.0, 0), new THREE.Vector3(sx * 3.15, 1.0, 0)], 0.2), peM));
+    // Abgänge nach Lage der Brunnen sortiert, damit sich die Leitungen im Boden nicht kreuzen
+    const an = ANS[si].map(([wx, wz]) => ({ wx, wz, l: loc(wx, wz) })).sort((p, q) => p.l[0] - q.l[0]);
+    const n = Math.max(an.length, 4), dx = Math.min(0.62, 6.0 / n);
+    for (let k = 0; k < n; k++) {
+      const xx = -dx * (n - 1) / 2 + k * dx, w = an[k];
+      const stub = cyl(st, 0.05, 0.05, 1.0, peM, xx, 0, 0, 8); stub.rotation.x = Math.PI / 2; stub.position.set(xx, 0.9, -0.85);
       box(st, 0.14, 0.18, 0.14, M.steelDark, xx, 0.8, -0.45, 0, false);
       const hw = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.02, 5, 14), M.steelDark); hw.rotation.x = Math.PI / 2; hw.position.set(xx, 1.25, -0.45); st.add(hw);
       box(st, 0.03, 0.25, 0.03, M.steel, xx, 0.98, -0.45, 0, false);
+      box(st, 0.05, 0.12, 0.05, M.steel, xx, 0.92, -1.05, 0, false);                       // Messstutzen
+      if (!w) continue;                                                                    // Reserveabgang mit Blindkappe
+      // Austritt aus dem Erdreich vor der Bodenplatte, Bogen in den Abgang
+      // Austritt durch die Bodenplatte (Futterrohr) direkt unter dem Abgang, Bogen in den Abgang
+      st.add(new THREE.Mesh(tubeOf([new THREE.Vector3(xx, -0.6, -1.6), new THREE.Vector3(xx, 0.62, -1.6), new THREE.Vector3(xx, 0.86, -1.5), new THREE.Vector3(xx, 0.9, -1.33)], 0.045), peM));
+      cyl(st, 0.08, 0.08, 0.06, M.steelDark, xx, 0.2, -1.6, 10);
+      if (si === 0 && Math.hypot(w.wx - 255, w.wz + 189) < 1) GS_VENTIL = { x: x + (-0.45) * sn + xx * c, z: z - xx * sn + (-0.45) * c };
+      // Trasse im Boden: vom Brunnen zum Austritt, alle ≈ 30 m ein Trassenmarker
+      const ex = x + xx * c + (-1.6) * sn, ez = z - xx * sn + (-1.6) * c, L = Math.hypot(w.wx - ex, w.wz - ez), nm2 = Math.floor(L / 30);
+      for (let j = 1; j <= nm2; j++) { const t = j / (nm2 + 1); marks.push([w.wx + (ex - w.wx) * t, w.wz + (ez - w.wz) * t]); }
+      // Fallrohr am Brunnenkopf in den Boden
+      const y0 = H(w.wx, w.wz), ux = (ex - w.wx) / L, uz = (ez - w.wz) / L;
+      lines.push(tubeOf([new THREE.Vector3(w.wx + 0.15, y0 + 0.95, w.wz), new THREE.Vector3(w.wx + 0.35 + ux * 0.2, y0 + 0.75, w.wz + uz * 0.2), new THREE.Vector3(w.wx + 0.45 + ux * 0.5, y0 + 0.2, w.wz + uz * 0.5), new THREE.Vector3(w.wx + 0.5 + ux * 0.7, y0 - 0.5, w.wz + uz * 0.7)], 0.06));
     }
-    for (const [dx, dz] of [[-3.7, -1.9], [3.7, -1.9], [3.7, 1.9], [-3.7, 1.9]]) box(st, 0.12, 2.8, 0.12, M.galv, dx, 0.2, dz, 0, false);
+    // Abgang je Brunnen beschriftet am Balken (Blindkappen an Reserveabgängen)
+    for (const sx of [-1, 1]) box(st, 0.5, 0.75, 0.5, M.concreteDark, sx * 3.7, 0.2, 0, 0, false);       // Rohrauflager Balken
+    for (const [dx2, dz] of [[-3.7, -1.9], [3.7, -1.9], [3.7, 1.9], [-3.7, 1.9]]) box(st, 0.12, 2.8, 0.12, M.galv, dx2, 0.2, dz, 0, false);
     box(st, 8.2, 0.08, 4.4, M.sheet, 0, 3.0, 0);
     cyl(st, 0.6, 0.6, 0.35, M.concrete, 2.6, 0.2, 1.2, 16); cyl(st, 0.45, 0.45, 0.05, M.steelDark, 2.6, 0.55, 1.2, 16);
     box(st, 0.6, 1.2, 0.35, std(0xd9c27a), -3.2, 0.2, 1.4, 0, false);
@@ -773,19 +814,10 @@ const spinGV = [];
     c2.fillStyle = '#f4f4f0'; c2.fillRect(0, 0, 256, 64); c2.fillStyle = '#2b3a4a'; c2.font = 'bold 30px Arial'; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText('Gassammel' + 'st. ' + nm.slice(3), 128, 34);
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.4), new THREE.MeshStandardMaterial({ map: t })); sg.position.set(-3.2, 1.65, 1.59); st.add(sg);
-  }
-  // Gasbrunnen auf den rekultivierten Altabschnitten + Anschlussleitungen
-  const WELLS = [], lines = [];
-  for (let gx = 0; gx < 14; gx++) for (let gz = 0; gz < 14; gz++) {
-    const x = DEP.x0 + 35 + gx * 48 + (gz % 2) * 24, z = DEP.z0 + 35 + gz * 48;
-    const d = depD(x, z); if (d < 14 || activeArea(x - 30, z - 30) ) continue;
-    let bd = 1e9, rd = 1e9; for (let i = 1; i < RAMP.length; i++) { const [ax, az] = RAMP[i - 1], [bx, bz] = RAMP[i]; const t2 = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2))); rd = Math.min(rd, Math.hypot(x - ax - t2 * (bx - ax), z - az - t2 * (bz - az))); }
-    if (rd < 14) continue;
-    WELLS.push([x, z]);
-    let best = ST[0]; for (const S2 of ST) { const dd = Math.hypot(S2[1] - x, S2[2] - z); if (dd < bd) { bd = dd; best = S2; } }
-    lines.push(tubeOf(drapePts(x, z, best[1], best[2], 0.25, 0.9), 0.11));
-  }
-  const lineMesh = new THREE.Mesh(mergeGeometries(lines), peM); lineMesh.castShadow = true; g.add(lineMesh);
+  });
+  if (lines.length) { const lineMesh = new THREE.Mesh(mergeGeometries(lines), peM); lineMesh.castShadow = true; g.add(lineMesh); }
+  const o0 = new THREE.Object3D(), mk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.05, 1.0, 6), markM, marks.length);
+  marks.forEach(([mx, mz], i) => { o0.position.set(mx, H(mx, mz) + 0.5, mz); o0.updateMatrix(); mk.setMatrixAt(i, o0.matrix); }); g.add(mk);
   const wr = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.75, 0.75, 0.45, 14), M.concrete, WELLS.length);
   const wp = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.13, 0.13, 1.1, 10), std(0x2f3a40, { r: .5 }), WELLS.length);
   const wv = new THREE.InstancedMesh(new THREE.TorusGeometry(0.14, 0.025, 5, 14).rotateX(Math.PI / 2), M.steelDark, WELLS.length);
@@ -804,7 +836,7 @@ const spinGV = [];
   for (const x of [190, 202]) { box(g, 0.3, 5.4, 0.3, M.steelDark, x, 0, -41); box(g, 0.3, 5.4, 0.3, M.steelDark, x, 0, -39); }
   reg('gas', g, { name: 'Deponiegaserfassung', kks: 'Gasbrunnen · Gassammelstationen GS 1–4 · Ringleitung',
     center: new THREE.Vector3(300, 0, -150), anchor: new THREE.Vector3(207, 8, 110), radius: 60,
-    text: 'In den mit Siedlungsabfall verfüllten Altabschnitten entsteht durch anaeroben Abbau Deponiegas (Methan und Kohlendioxid). Es wird über vertikale Gasbrunnen aktiv abgesaugt: Jeder Brunnen hat eine eigene Anschlussleitung mit Gefälle zur Gassammelstation, wo er einzeln eingeregelt und beprobt werden kann. Von den Sammelstationen führt die Ringleitung am Böschungsfuß zur Verdichterstation.',
+    text: 'In den mit Siedlungsabfall verfüllten Altabschnitten entsteht durch anaeroben Abbau Deponiegas (Methan und Kohlendioxid). Es wird über vertikale Gasbrunnen aktiv abgesaugt: Jeder Brunnen hat eine eigene Anschlussleitung (PE d 90, frostfrei erdverlegt, gelbe Trassenmarker) mit Gefälle zur Gassammelstation, wo sie durch die Bodenplatte austritt und der Brunnen einzeln eingeregelt und beprobt werden kann. Die Sammelstationen liegen in der Ringleitung. Von den Sammelstationen führt die Ringleitung am Böschungsfuß zur Verdichterstation.',
     rows: [['Gasbrunnen', `${WELLS.length} Stück, vertikal, Abstand ≈ 50 m *`], ['Brunnenausbau', 'HDPE-Filterrohr in Kiesschüttung, Abdichtung im Kopfbereich'], ['Brunnenkopf', 'Teleskop-Ausgleich für Setzungen, Mess- und Probenahmestutzen'], ['Anschlussleitungen', 'PE, mit Gefälle zur Sammelstation (Kondensatablauf)'], ['Sammelstationen', 'je Leitung Regelarmatur, Kondensatschacht'], ['Ringleitung', 'PE-Hauptsammler am Böschungsfuß → Verdichterstation']], note: true, walk: 'gasbrunnen', schnitt: true });
 }
 // Gasverdichterstation mit Innenansicht, Hochtemperaturfackel, Deponiegas-BHKW
@@ -958,7 +990,7 @@ const spinGV = [];
 
 // Begehbare Gasverdichterstation mit Vor-Ort-Instrumenten und Simulation → js/gas-szene.js
 const fui = initAnlageUI();
-const gvs = buildGasstation(scene, { box, M, std }, INT, { toast: (m) => fui.toast(m), getCam: () => camera.position, ground: (x, z) => H(x, z),
+const gvs = buildGasstation(scene, { box, M, std }, INT, { toast: (m) => fui.toast(m), getCam: () => camera.position, ground: (x, z) => H(x, z), gsVentil: () => GS_VENTIL,
   querschnitt: () => { logA('Querschnitt Deponie angesehen', 'blick'); qs.open(); }, goTo: (k) => walk.goTo(k), freigabe: () => frg.open(), openDetail: (id) => fui.openDetail(id),
   anmeldePruefung: () => (fui.anmeldePruefung ? fui.anmeldePruefung() : null) });
 const qs = initQuerschnitt(fui);
