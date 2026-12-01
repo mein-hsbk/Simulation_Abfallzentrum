@@ -1,0 +1,1020 @@
+From 7e5681e8114a4f2ed44374f0ab8c0fb1292f943a Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 30 Nov 2026 19:14:52 +0100
+Subject: [PATCH] 3D AEZ: Begehung als Stationenlernen, Befund mit Belegen,
+ Erkundungsmodus
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- Neue Missionskarte Begehung: 8 Stationen in fester Reihenfolge mit Aufgaben,
+  Freigabe der nächsten Station nur bei richtigen Antworten, gesperrte Instrumente
+  und Schnellsprünge späterer Stationen, Fortschritt im Browser und als Code je
+  Station, Begehungsprotokoll als PDF, Abschlusscode schaltet Missionen frei
+- Befund an die Leitwarte (Ursache + zwei Belege mit Ist- und Normalwert) vor
+  jedem Eingriff; Eingriffssperre in anlage-sim.js
+- Ohne Begehung Erkundungsmodus: ein Befundversuch, kein Bericht, nur Hinweis
+  auf die Begehung
+- Anmeldung nur mit geprüftem Gaswarngerät, Verdichterraum erst nach Anmeldung
+- Ölstand und Gefälle als Zahlenwert in den Meldungen
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Hwf5EoqVgxFv3SaC1Qor5o
+---
+ docs/3d/README.md        |  27 ++++
+ docs/3d/index.html       |  32 +++-
+ docs/3d/js/anlage-sim.js |  17 +-
+ docs/3d/js/anlage-ui.js  |   4 +-
+ docs/3d/js/befund.js     | 154 ++++++++++++++++++
+ docs/3d/js/bestellung.js |   4 +-
+ docs/3d/js/gas-modell.js |   5 +-
+ docs/3d/js/gas-szene.js  |  47 +++---
+ docs/3d/js/missionen.js  |  45 +++++-
+ docs/3d/js/stationen.js  | 342 +++++++++++++++++++++++++++++++++++++++
+ 10 files changed, 640 insertions(+), 37 deletions(-)
+ create mode 100644 docs/3d/js/befund.js
+ create mode 100644 docs/3d/js/stationen.js
+
+diff --git a/docs/3d/README.md b/docs/3d/README.md
+index 6b20d9c..ec102ac 100644
+--- a/docs/3d/README.md
++++ b/docs/3d/README.md
+@@ -50,3 +50,30 @@ Wartung geschlossen. Ablauf: Diagnose → vor Ort beheben oder V2 übernehmen, V
+ (erst Druck-, dann Saugseite), entspannen, mit N₂ spülen, Gasfreiheit messen, **Arbeitsfreigabe** → **Bestellanforderung** (`js/bestellung.js`) aus einem Katalog mit bewusst
+ ungeeigneten Artikeln (ohne Ex-Schutz, 3G, T1, nicht leitfähige Riemen, Fremdfilter, falscher Werkstoff) mit Typ,
+ Serien-Nr. und Anforderungen → Meldung. Missionsbericht mit Prüfschritten, Bestellungen, Diagrammen und PDF (`js/bericht.js`).
++
++## Begehung als Stationenlernen (`js/stationen.js`)
++
++Missionskarte „Begehung der Gasverdichterstation (Stationenlernen)“, Pflicht vor den Störungsmissionen. Acht Stationen in
++fester Reihenfolge: 1 Zugang und Sicherheit · 2 Gasbrunnen GB 1.03 · 3 GS 1 und Hauptsammler · 4 Saugseite · 5 Verdichter V1 ·
++6 Steuerung · 7 Reserve V2 und sicheres Freischalten · 8 Gasanalyse und Verwertung. Je Station Aufgaben im Panel links
++(Werte ablesen/messen, Handlungen in der Anlage, Fragen zu Infoblatt, Datenblatt und Betriebsanleitung); geprüft wird gegen
++die laufende Simulation. Instrumente und Schnellsprünge späterer Stationen sind gesperrt („Gehen Sie erst zu Station …“).
++In der Begehung ist Gaswarngerät Nr. 1 immer defekt; Eingriffe (Klappen, K1, Bestellung …) sind gesperrt, Freischalten
++von V1 in Station 7 ist erlaubt. Nach zwei Fehlversuchen erscheint je Aufgabe ein Tipp (Ort bzw. Material).
++
++Fortschritt: im Browser (localStorage) und als Code je Station (`S3-K7QF`, abhängig vom Gruppennamen) für den Wechsel an
++einen anderen Rechner. Abschluss: Begehungsprotokoll als PDF und Freischaltcode `S8-…`; damit laufen die Störungsmissionen
++mit Bericht. Lehrkraft: Gruppenname „Lehrkraft“, Code **S8-YTU3** (unter „Missionen“ → Freischaltcode eingeben).
++
++## Befund und Erkundungsmodus (`js/befund.js`)
++
++In allen Störungsmissionen wird erst ein **Befund** an die Leitwarte gemeldet (Button „🩺 Befund“): Ursache plus zwei Belege
++(Messstelle, Ist-Wert, Normalwert). Geprüft wird, ob die Messstellen die Ursache belegen bzw. andere ausschließen, ob Ist-
++und Normalwert stimmen und ob die Ursache zutrifft. Vorher sind Eingriffe gesperrt (`eingriffGesperrt` in `anlage-sim.js`;
++Klappen der Reserve V2 ausgenommen). Zutritt zum Verdichterraum erst nach Anmeldung, Anmeldung nur mit geprüftem,
++eingeschaltetem Gaswarngerät.
++
++- Mit abgeschlossener Begehung: zwei Befundversuche, danach Missionsbericht wie bisher.
++- Ohne Begehung (**Erkundungsmodus**): ein Befundversuch, kein Bericht, keine Ursache. Scheitern (Befund nicht schlüssig,
++  Anmeldung ohne geprüftes Gerät oder „Beenden“) zeigt nur: „Machen Sie sich zunächst mit der Anlage vertraut. Führen Sie
++  dazu die Begehung durch.“
+diff --git a/docs/3d/index.html b/docs/3d/index.html
+index abdecc3..72cd019 100644
+--- a/docs/3d/index.html
++++ b/docs/3d/index.html
+@@ -130,6 +130,32 @@
+   .rp details{margin-top:12px;font-size:12.5px;color:#dfe6e9}.rp details p{line-height:1.5}
+   .rpBtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;position:sticky;bottom:-14px;background:#16213e;padding:10px 0}
+   .kz{font-size:13px;color:#ffeaa7;background:#0f3460;padding:8px 10px;border-radius:6px}
++  /* Begehung als Stationenlernen, Befund */
++  #stPanel{position:fixed;left:8px;top:calc(env(safe-area-inset-top) + 92px);width:min(380px,calc(100% - 16px));max-height:calc(100% - 210px);overflow:auto;background:#0f1b30f5;border:1px solid #fdcb6e;border-radius:10px;padding:8px 10px;display:none;z-index:3;box-sizing:border-box;font-size:13px}
++  #stPanel .stH{display:flex;gap:8px;align-items:center;justify-content:space-between;color:#ffeaa7;font-size:13.5px}
++  #stPanel .stH .btn{padding:2px 9px}
++  #stPanel .stOrt{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}#stPanel .stOrt .btn{font-size:12px;padding:4px 8px}
++  #stPanel .stMat{color:#81ecec;font-size:12px;margin-bottom:4px}
++  #stPanel ol{margin:4px 0;padding-left:20px}#stPanel li{margin:6px 0;line-height:1.35;color:#dfe6e9}
++  #stPanel li.ok{color:#55efc4}#stPanel li.no{color:#ff9f9f}
++  #stPanel li select{display:block;width:100%;margin-top:3px;font-size:13px;padding:4px;border-radius:5px;background:#0f3460;color:#fff;border:1px solid #2d4a7a}
++  #stPanel .stIn{display:flex;gap:5px;align-items:center;margin-top:3px;color:#b2bec3}
++  #stPanel .stIn input{width:110px;font-size:14px;padding:4px 6px;border-radius:5px;border:1px solid #2d4a7a;background:#0b1424;color:#fff}
++  #stPanel li.ok input,#stPanel li.ok select{border-color:#00b894}#stPanel li.no input,#stPanel li.no select{border-color:#d63031}
++  #stPanel .stChk{display:inline-block;width:16px;color:#ffeaa7}
++  #stPanel .stHilfe{color:#fdcb6e;font-size:12px;margin-top:2px}
++  #stPanel .stBtns{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}#stPanel .stFort{color:#b2bec3;font-size:12px}
++  .stNo{background:#3d1f24;border:1px solid #d63031;border-radius:6px;padding:6px 8px;margin-top:8px;color:#ffd1d1;font-size:13px}
++  #stPanel .stCode{font-family:monospace;font-size:17px;color:#ffeaa7;letter-spacing:1px}#stPanel .stKlein{color:#b2bec3;font-size:12px}
++  body.walking #stPanel{max-height:calc(100% - 250px)}
++  #misStatus .msOk,#misStatus .msNo{border-radius:8px;padding:8px 10px;margin:4px 0 10px;font-size:13px}
++  #misStatus .msOk{background:#123a2c;border:1px solid #00b894;color:#c8f7e1}#misStatus .msNo{background:#3a2f12;border:1px solid #fdcb6e;color:#ffeaa7}
++  #misStatus summary{cursor:pointer;margin-top:6px;color:#dfe6e9}
++  .msCode{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.msCode input{flex:1;min-width:120px;font-size:14px;padding:6px;border-radius:6px;border:1px solid #2d4a7a;background:#0b1424;color:#fff}
++  .befRow{display:grid;grid-template-columns:1fr 90px 90px;gap:6px}.befRow input{width:100%;box-sizing:border-box;font-size:15px;padding:7px;border-radius:6px;border:1px solid #2d4a7a;background:#0b1424;color:#fff}
++  .befRow select{font-size:14px !important}
++  #stStart input{width:100%;box-sizing:border-box;font-size:15px;padding:8px;border-radius:6px;border:1px solid #2d4a7a;background:#0b1424;color:#fff}
++  #stStart hr{border:0;border-top:1px solid #2d4a7a;margin:12px 0}
+   body.exam #walkSt,body.exam #labels{display:none !important}
+   @media (max-width:600px){#bMis .t{display:none}}
+   .card input[type=text],.card input[type=number],.card textarea{width:100%;box-sizing:border-box;font-size:16px;padding:7px 8px;border-radius:6px;background:#0f3460;color:#fff;border:1px solid #2d4a7a}
+@@ -208,6 +234,7 @@
+ </div></div>
+ <div class="ov" id="mis"><div class="card wide">
+   <div style="display:flex;align-items:flex-start;gap:8px"><div style="flex:1"><h2>🎯 Missionen</h2><div class="sub">Vorbereitete Störungen an der Deponiegas-Verdichterstation. Start vor der Station, danach Begehung im Ex-Bereich. Ein Start setzt Simulation und Protokoll zurück.</div></div><button class="btn" id="misClose" aria-label="Schließen">×</button></div>
++  <div id="misStatus"></div>
+   <div id="misList"></div>
+   <div class="misOpt"><label for="spSel">Zeitraffer</label>
+   <select id="spSel"><option value="1">×1 (Echtzeit)</option><option value="5">×5</option><option value="10">×10</option><option value="60">×60 (1 s = 1 min)</option></select>
+@@ -225,7 +252,7 @@
+   <div id="auswBody"></div>
+   <div class="rpBtns"><button class="btn on" id="auswPDF">⬇ Bericht als PDF</button><button class="btn" id="auswCopy">Text kopieren</button><span style="flex:1"></span><button class="btn" id="auswNeu">Neue Mission</button></div>
+ </div></div>
+-<div id="misBar"><span>🎯 <b id="misName"></b> · <span id="misTime">00:00</span></span><button class="btn" id="bAuftrag">Auftrag</button><button class="btn" id="bEnde">Beenden</button></div>
++<div id="misBar"><span>🎯 <b id="misName"></b> · <span id="misTime">00:00</span></span><button class="btn" id="bAuftrag">Auftrag</button><button class="btn" id="bBefund" style="display:none">🩺 Befund</button><button class="btn" id="bEnde">Beenden</button></div>
+ <div id="toast"></div>
+ <div id="gwHud"></div>
+ <div class="ov" id="qs"><div class="card qsCard">
+@@ -932,7 +959,8 @@ const spinGV = [];
+ // Begehbare Gasverdichterstation mit Vor-Ort-Instrumenten und Simulation → js/gas-szene.js
+ const fui = initAnlageUI();
+ const gvs = buildGasstation(scene, { box, M, std }, INT, { toast: (m) => fui.toast(m), getCam: () => camera.position, ground: (x, z) => H(x, z),
+-  querschnitt: () => qs.open(), goTo: (k) => walk.goTo(k), freigabe: () => frg.open(), openDetail: (id) => fui.openDetail(id) });
++  querschnitt: () => { logA('Querschnitt Deponie angesehen', 'blick'); qs.open(); }, goTo: (k) => walk.goTo(k), freigabe: () => frg.open(), openDetail: (id) => fui.openDetail(id),
++  anmeldePruefung: () => (fui.anmeldePruefung ? fui.anmeldePruefung() : null) });
+ const qs = initQuerschnitt(fui);
+ const frg = initFreigabe(fui);
+ initBestellung(fui);
+diff --git a/docs/3d/js/anlage-sim.js b/docs/3d/js/anlage-sim.js
+index c9ce709..f6578cb 100644
+--- a/docs/3d/js/anlage-sim.js
++++ b/docs/3d/js/anlage-sim.js
+@@ -4,7 +4,9 @@ import { setupGas, stepGas, fmtZeit, tag } from './gas-modell.js';
+ 
+ export const sim = {
+   G: setupGas(null),        // Deponiegas / Gasverdichterstation
+-  diagnose: null,           // in der Meldung gewählte Störungsursache
++  diagnose: null,           // im Befund gemeldete Störungsursache
++  modus: 'frei',            // frei · begehung · erkunden (Mission ohne Begehung) · mission
++  befundOk: false,          // Befund von der Leitwarte bestätigt → Eingriffe freigegeben
+   speed: 5,                 // Simulationssekunden je Echtzeitsekunde
+   paused: false,
+   log: [],
+@@ -27,11 +29,22 @@ export function logText() {
+ }
+ 
+ export function startSzenario({ gas = null, gasOpt = {}, speed, titel } = {}) {
+-  sim.G = setupGas(gas, gasOpt); sim.diagnose = null;
++  sim.G = setupGas(gas, gasOpt); sim.diagnose = null; sim.befundOk = false;
+   sim.speed = speed ?? sim.speed; sim.log.length = 0; sim.t0real = performance.now();
+   logSys(`Start ${titel || 'Normalbetrieb'} · Zeitraffer ×${sim.speed}`);
+   stepGas(sim.G, 1, logSys);
+   for (const f of sim.listeners) f();
+ }
++// Eingriffe (Verstellen, Beheben, Bestellen) sind je nach Modus gesperrt:
++// Begehung = nur ablesen und prüfen; Mission = erst nach bestätigtem Befund.
++// kat: klappe, k1, riemen, oel, ws, ent, ms, quitt, frg, best, brunnen; i = Verdichter (0/1)
++export function eingriffGesperrt(kat, i) {
++  if (sim.modus === 'begehung') return 'Bei der Begehung wird nur abgelesen und geprüft – bitte nichts verstellen.';
++  if ((sim.modus === 'erkunden' || sim.modus === 'mission') && !sim.befundOk) {
++    if (kat === 'klappe' && i === 1) return null;              // Klappen der Reserve V2 dürfen geprüft und geöffnet werden
++    return 'Erst den Befund an die Leitwarte melden (Button „Befund“) – vorher wird nichts verstellt, behoben oder bestellt.';
++  }
++  return null;
++}
+ export function simTick(dtReal) { if (!sim.paused) stepGas(sim.G, Math.min(1, dtReal) * sim.speed, logSys); }
+ startSzenario({ titel: 'Normalbetrieb' });
+diff --git a/docs/3d/js/anlage-ui.js b/docs/3d/js/anlage-ui.js
+index dafbf79..ff7015c 100644
+--- a/docs/3d/js/anlage-ui.js
++++ b/docs/3d/js/anlage-ui.js
+@@ -8,7 +8,7 @@ const $ = (id) => document.getElementById(id);
+ const WAHL = { hand: 'HAND', '0': '0', auto: 'AUTO' };
+ 
+ export function initAnlageUI() {
+-  const ui = { erklaer: true, overlays: ['detail', 'meld'] };
++  const ui = { erklaer: true, overlays: ['detail', 'meld'], zugang: null };
+ 
+   let toastT;
+   ui.toast = (m) => { const t = $('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => (t.style.display = 'none'), 4200); };
+@@ -18,6 +18,7 @@ export function initAnlageUI() {
+   ui.detail = detail;
+   ui.openDetail = (id, msg) => {
+     if (!id) { if (msg) ui.toast(msg); return; }
++    if (ui.zugang) { const m = ui.zugang(id); if (m) { ui.toast(m); return; } }
+     const it = insts[id]; detail.id = id;
+     $('dTitle').textContent = it.tag; $('dName').textContent = it.name;
+     $('dInfo').textContent = it.info; $('dInfo').style.display = ui.erklaer ? '' : 'none';
+@@ -29,6 +30,7 @@ export function initAnlageUI() {
+   };
+   function renderActions() {
+     const it = insts[detail.id], box = $('dAct'); box.innerHTML = '';
++    if (!it) return;
+     const nach = () => { renderActions(); (it.detail || it.draw)(detail.ctx, dcv.width, dcv.height); };
+     (it.actions ? it.actions() : []).forEach((a) => {
+       if (a.typ === 'titel') { const d = document.createElement('div'); d.className = 'actT'; d.textContent = a.label; box.appendChild(d); return; }
+diff --git a/docs/3d/js/befund.js b/docs/3d/js/befund.js
+new file mode 100644
+index 0000000..e466d7a
+--- /dev/null
++++ b/docs/3d/js/befund.js
+@@ -0,0 +1,154 @@
++// Befund an die Leitwarte: Ursache plus zwei Belege (Messstelle, Ist-Wert, Normalwert aus der Begehung).
++// Erst ein bestätigter Befund gibt Eingriffe frei (anlage-sim.js, eingriffGesperrt).
++// Erkundungsmodus (Mission ohne abgeschlossene Begehung): ein Versuch, kein Bericht – wer scheitert,
++// bekommt nur den Hinweis, sich zuerst mit der Anlage vertraut zu machen.
++import { sim, logA } from './anlage-sim.js';
++import { KARTEN, PG } from './gas-modell.js';
++import { f0, f1 } from './instrumente.js';
++
++const $ = (id) => document.getElementById(id);
++const G = () => sim.G, V1 = () => sim.G.g[0];
++const letzte = (re) => { for (let i = sim.log.length - 1; i >= 0; i--) { const m = re.exec(sim.log[i].text); if (m) return m; } return null; };
++const num = (t) => parseFloat(String(t).replace(/[−–]/g, '-').replace(',', '.'));
++const zahl = (t) => { const v = parseFloat(String(t).trim().replace(/[−–]/g, '-').replace(/\s/g, '').replace(/\.(?=\d{3}\b)/g, '').replace(',', '.')); return isFinite(v) ? v : null; };
++
++// Messstellen: Normalwert (aus Begehung), Toleranz, Ist-Wert in der Anlage, Toleranz für den Ist-Wert
++export const MESS = {
++  pn: { t: 'PI 801 Unterdruck Saugsammler', e: 'mbar', n: PG.SOLL, tn: 2, ist: () => G().pn, ti: 3 },
++  dps: { t: 'Druckverlust PI 801 → PI 811', e: 'mbar', n: 5.4, tn: 2.5, ist: () => (V1().run ? V1().pin - G().pn : null), ti: (v) => Math.max(5, v * 0.1) },
++  pdi: { t: 'PDI 803 Flammendurchschlagsicherung', e: 'mbar', n: 2.6, tn: 1, ist: () => G().pdi, ti: (v) => Math.max(1, v * 0.1) },
++  hs: { t: 'Stellung Saugklappe HV 811', e: '% offen', n: 100, tn: 2, ist: () => V1().hs, ti: 3 },
++  hd: { t: 'Stellung Druckklappe HV 812', e: '% offen', n: 100, tn: 2, ist: () => V1().hd, ti: 3 },
++  pout: { t: 'PI 812 Druck nach V1', e: 'mbar', n: 83, tn: 8, ist: () => (V1().run ? V1().pout : null), ti: (v) => Math.max(8, v * 0.08) },
++  td: { t: 'TI 812 Druckgastemperatur V1', e: '°C', n: 50, tn: 6, ist: () => (V1().run ? V1().td : null), ti: 5 },
++  nb: { t: 'Drehzahl Gebläsewelle V1', e: '1/min', n: () => V1().nm * PG.I_RIEMEN, tn: 60, ist: () => (V1().run ? V1().nb : null), ti: 80, hinweis: 'Normalwert = erwartete Drehzahl bei der aktuellen Frequenz' },
++  tl: { t: 'Lagertemperatur V1', e: '°C', n: 60, tn: 5, ist: () => V1().tl, ti: 5 },
++  schw: { t: 'Schwingschnelle V1', e: 'mm/s', n: 2.2, tn: 0.6, ist: () => (V1().run ? V1().v : null), ti: (v) => Math.max(0.8, v * 0.15) },
++  oel: { t: 'Ölstand V1 (Schauglas)', e: '%', n: 55, tn: 10, ist: () => V1().oel, ti: 8 },
++  eind: { t: 'Eindrücktiefe Keilriemen V1', e: 'mm', n: 12.5, tn: 2.5, ist: () => { const m = letzte(/^V1 Riementrieb begutachtet: .*Eindrücktiefe (\d+) mm/); return m ? +m[1] : null; }, ti: 1 },
++  iso: { t: 'Isolationswiderstand Motor V1', e: 'MΩ', n: 240, tn: 150, ist: () => { const m = letzte(/^V1 Isolationswiderstand .*: ([\d,]+) MΩ/); return m ? num(m[1]) : null; }, ti: (v) => Math.max(0.2, v * 0.1) },
++  ms: { t: 'Einstellwert Motorschutz V1', e: 'A', n: PG.I_NENN, tn: 0.2, ist: () => V1().ms, ti: 0.2 },
++  o2: { t: 'O₂ Gasanalyse QI 802', e: 'Vol.-%', n: 0.4, tn: 0.3, ist: () => G().o2, ti: (v) => Math.max(0.4, v * 0.15) },
++  gef: { t: 'Gefälle Hauptsammler', e: '%', n: 1.5, tn: 0.5, mitVz: true, ist: () => { const m = letzte(/^Hauptsammler Gefälle geprüft: .*?(−?[\d,]+) %/); return m ? num(m[1]) : null; }, ti: 0.6 },
++};
++// je Ursache: ABW = Messstellen, deren Abweichung die Ursache belegt (mind. eine nötig); NORM = Messstellen,
++// deren Normalwert andere Ursachen ausschließt
++const BELEG = {
++  riemen_defekt: { ABW: ['nb', 'eind'], NORM: ['td', 'dps', 'pdi'] },
++  spalt: { ABW: ['td'], NORM: ['nb', 'dps', 'pdi'] },
++  saugklappe: { ABW: ['hs', 'dps'], NORM: ['pdi', 'nb'] },
++  kondensat: { ABW: ['dps'], NORM: ['hs', 'pdi'] },
++  fds: { ABW: ['pdi', 'dps'], NORM: ['hs', 'nb'] },
++  wassersack: { ABW: ['gef'], NORM: ['o2', 'nb'] },
++  siphon: { ABW: ['o2'], NORM: ['gef', 'nb', 'eind'] },
++  riemen_locker: { ABW: ['eind', 'nb'], NORM: ['o2', 'gef'] },
++  rsk: { ABW: ['pout'], NORM: ['nb', 'o2', 'gef'] },
++  lager: { ABW: ['tl', 'schw'], NORM: ['oel'] },
++  oel: { ABW: ['oel', 'tl'], NORM: ['pout', 'hd'] },
++  schalld: { ABW: ['pout', 'td'], NORM: ['hd'] },
++  druckklappe: { ABW: ['hd', 'pout', 'td'], NORM: ['tl', 'oel'] },
++  wicklung: { ABW: ['iso'], NORM: ['ms'] },
++  luefter: { ABW: [], NORM: ['iso', 'ms'] },
++  einstellung: { ABW: ['ms'], NORM: ['iso'] },
++};
++const tolI = (m, v) => (typeof m.ti === 'function' ? m.ti(Math.abs(v)) : m.ti);
++const normW = (m) => (typeof m.n === 'function' ? m.n() : m.n);
++const vgl = (m, v) => (m.mitVz ? v : Math.abs(v));
++
++/** Prüft einen Befund; liefert { ok, fehler: [Texte] } */
++export function befundPruefen(u, belege) {
++  const f = [];
++  if (!u) return { ok: false, fehler: ['Bitte die festgestellte Ursache auswählen.'] };
++  if (u === 'unklar') return { ok: false, fehler: ['„Nicht eindeutig“ ist kein Befund – die Leitwarte braucht eine Ursache mit Belegen.'] };
++  const b = BELEG[u], erlaubt = [...b.ABW, ...b.NORM];
++  if (belege.some((x) => !x.k) || belege[0].k === belege[1].k) return { ok: false, fehler: ['Bitte zwei verschiedene Messstellen als Belege angeben.'] };
++  let abw = 0;
++  belege.forEach((x, k) => {
++    const m = MESS[x.k], nr = `Beleg ${k + 1}`;
++    if (!erlaubt.includes(x.k)) { f.push(`${nr}: Diese Messstelle belegt die gewählte Ursache nicht.`); return; }
++    const ist = m.ist();
++    if (ist == null) { f.push(`${nr}: Dieser Wert lässt sich im jetzigen Zustand der Anlage nicht belegen (noch nicht gemessen bzw. Verdichter steht).`); return; }
++    if (x.ist == null || Math.abs(vgl(m, x.ist) - vgl(m, ist)) > tolI(m, ist)) { f.push(`${nr}: Der Ist-Wert stimmt nicht mit der Anlage überein – noch einmal ablesen bzw. messen.`); return; }
++    const n = normW(m);
++    if (x.normal == null || Math.abs(vgl(m, x.normal) - vgl(m, n)) > m.tn) { f.push(`${nr}: Der Normalwert stimmt nicht mit dem Normalbetrieb überein.`); return; }
++    const weicht = Math.abs(vgl(m, ist) - vgl(m, n)) > m.tn;
++    if (b.ABW.includes(x.k)) { if (weicht) abw++; else f.push(`${nr}: Hier gibt es keine Abweichung vom Normalbetrieb.`); }
++    else if (weicht) f.push(`${nr}: Diese Abweichung spricht gegen die gewählte Ursache.`);
++  });
++  if (!f.length && b.ABW.length && !abw) f.push('Die Belege zeigen keine Abweichung, die die gewählte Ursache erklärt.');
++  if (!f.length && u !== sim.G.ursache0) f.push('Die Leitwarte lässt nachprüfen: Die gemeldete Ursache trifft nicht zu.');
++  return { ok: !f.length, fehler: f };
++}
++
++export function initBefund({ ui, onScheitern, onAbbruch }) {
++  const ov = document.createElement('div'); ov.className = 'ov'; ov.id = 'bef'; document.body.appendChild(ov); ui.overlays.push('bef');
++  const fail = document.createElement('div'); fail.className = 'ov'; fail.id = 'befFail'; document.body.appendChild(fail); ui.overlays.push('befFail');
++  let versuche = 0;
++  const maxV = () => (sim.modus === 'erkunden' ? 1 : 2);
++  const opts = () => '<option value="">– Messstelle –</option>' + Object.entries(MESS).map(([k, m]) => `<option value="${k}">${m.t} [${m.e}]</option>`).join('');
++
++  function open() {
++    if (!sim.G.karte) return ui.toast('Ein Befund wird nur in einer Störungsmission gemeldet.');
++    if (sim.befundOk) return ui.toast('Der Befund ist bereits bestätigt – jetzt beheben bzw. V1 sicher außer Betrieb nehmen und bestellen.');
++    const k = KARTEN[sim.G.karte];
++    ov.innerHTML = `<div class="card wide"><div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><h2>Befund an die Leitwarte</h2>
++      <div class="sub">Ursache und zwei Belege: Messstelle, Ist-Wert jetzt und Normalwert im Normalbetrieb. Erst nach bestätigtem Befund wird etwas verstellt, behoben oder bestellt. Versuche: ${maxV() - versuche} von ${maxV()}.</div></div><button class="btn" id="befX" aria-label="Schließen">×</button></div>
++      <label for="befU">Festgestellte Ursache</label><select id="befU"><option value="">– Ursache auswählen –</option>${Object.entries(k.ursachen).map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}<option value="unklar">Ursache nicht eindeutig feststellbar</option></select>
++      ${[1, 2].map((n) => `<label>Beleg ${n}</label><div class="befRow"><select id="befK${n}">${opts()}</select>
++        <span><input id="befI${n}" inputmode="decimal" autocomplete="off" placeholder="Ist"></span><span><input id="befN${n}" inputmode="decimal" autocomplete="off" placeholder="Normal"></span></div>`).join('')}
++      <div id="befMsg"></div>
++      <div style="display:flex;gap:8px;margin-top:10px;justify-content:flex-end"><button class="btn" id="befAbbr">Abbrechen</button><button class="btn on" id="befOk">Befund melden</button></div></div>`;
++    ov.style.display = 'flex';
++    $('befX').onclick = $('befAbbr').onclick = () => { ov.style.display = 'none'; };
++    $('befOk').onclick = melden;
++  }
++
++  function melden() {
++    const u = $('befU').value, belege = [1, 2].map((n) => ({ k: $(`befK${n}`).value, ist: zahl($(`befI${n}`).value), normal: zahl($(`befN${n}`).value) }));
++    if (!u || belege.some((x) => !x.k || x.ist == null || x.normal == null)) { $('befMsg').innerHTML = '<div class="stNo">Bitte Ursache und beide Belege vollständig ausfüllen (Messstelle, Ist, Normal).</div>'; return; }
++    const r = befundPruefen(u, belege), k = KARTEN[sim.G.karte];
++    const txt = belege.map((x) => `${MESS[x.k].t}: Ist ${x.ist}, normal ${x.normal} ${MESS[x.k].e}`).join('; ');
++    versuche++;
++    logA(`BEFUND an Leitwarte (Versuch ${versuche}): ${k.ursachen[u] || u} – Belege: ${txt} → ${r.ok ? 'bestätigt' : 'nicht schlüssig'}`, 'meldung');
++    if (r.ok) {
++      sim.befundOk = true; sim.diagnose = u; logA(`DIAGNOSE: ${k.ursachen[u]}`, 'meldung');
++      ov.style.display = 'none'; ui.toast('Leitwarte: „Befund bestätigt.“ Maßnahmen sind freigegeben.'); return;
++    }
++    if (sim.modus === 'erkunden') { ov.style.display = 'none'; scheitern(); return; }
++    if (versuche >= maxV()) {
++      sim.diagnose = u; ov.style.display = 'none';
++      ui.toast('Der Befund war auch im zweiten Versuch nicht schlüssig – die Mission wird abgebrochen.');
++      logA('Mission abgebrochen: Befund zweimal nicht schlüssig', 'sys'); onAbbruch(); return;
++    }
++    $('befMsg').innerHTML = `<div class="stNo"><b>Leitwarte: Befund nicht schlüssig.</b><br>${r.fehler.join('<br>')}<br>Noch ${maxV() - versuche} Versuch.</div>`;
++  }
++
++  function scheitern() {
++    logA('Erkundung beendet: Befund nicht schlüssig bzw. Zugang nicht freigegeben', 'sys');
++    fail.innerHTML = `<div class="card"><h2>Mission abgebrochen</h2><p class="auftrag">Machen Sie sich zunächst mit der Anlage vertraut. Führen Sie dazu die Begehung durch.</p>
++      <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn on" id="befFailOk">Zur Missionsauswahl</button></div></div>`;
++    fail.style.display = 'flex';
++    $('befFailOk').onclick = () => { fail.style.display = 'none'; onScheitern(); };
++  }
++
++  // Anmeldung bei der Leitwarte nur mit geprüftem, eingeschaltetem Gaswarngerät
++  function anmeldePruefung() {
++    const g = sim.G;
++    if (sim.modus === 'frei' || (g.gaswarn && g.gwg.test === true)) return null;
++    const m = 'Leitwarte: „Ohne geprüftes und eingeschaltetes Gaswarngerät gibt es keine Freigabe für die Station.“';
++    logA(`Anmeldung abgelehnt: ${g.gaswarn ? 'Gaswarngerät ohne bestandenen Anzeigetest' : 'kein Gaswarngerät eingeschaltet'}`, 'meldung');
++    if (sim.modus === 'erkunden') setTimeout(scheitern, 600);
++    return m;
++  }
++
++  // Zugang zu den Instrumenten im Verdichterraum nur nach Anmeldung (Missionen)
++  const AUSSEN = new Set(['gv_eingang', 'gv_status', 'gv_lade', 'gv_ex', 'gv_ws', 'gv_fk', 'gv_bh', 'gb_kopf', 'gs_rv']);
++  function zugang(id) {
++    if (sim.modus !== 'erkunden' && sim.modus !== 'mission') return null;
++    if (!id.startsWith('gv_') || AUSSEN.has(id)) return null;
++    if (!sim.G.angemeldet) return 'Zutritt zum Verdichterraum erst nach Anmeldung bei der Leitwarte – siehe Schild am Eingang.';
++    return null;
++  }
++
++  return { open, scheitern, anmeldePruefung, zugang, reset: () => { versuche = 0; ov.style.display = 'none'; fail.style.display = 'none'; } };
++}
+diff --git a/docs/3d/js/bestellung.js b/docs/3d/js/bestellung.js
+index e5c4814..c332408 100644
+--- a/docs/3d/js/bestellung.js
++++ b/docs/3d/js/bestellung.js
+@@ -2,7 +2,7 @@
+ // Aggregat, Menge, Angaben vom Typenschild und besondere Anforderungen. Jede Position wird protokolliert
+ // und in sim.G.bestellungen abgelegt; die Missionen prüfen Artikelwahl, Ex-Anforderungen und Angaben.
+ import { KATALOG, GEB, MOT } from './gas-modell.js';
+-import { sim, logA } from './anlage-sim.js';
++import { sim, logA, eingriffGesperrt } from './anlage-sim.js';
+ 
+ const $ = (id) => document.getElementById(id);
+ const fe = (x) => x.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+@@ -16,7 +16,7 @@ export function initBestellung(ui) {
+     $('bestListe').innerHTML = B.length ? `<table class="rpT"><tr><th>Pos.</th><th>Artikel</th><th>Menge</th><th>für</th><th class="n">€</th></tr>${B.map((b, i) => `<tr><td class="n">${i + 1}</td><td>${b.name}${b.typ ? `<div class="sub">Typenschild: ${b.typ}</div>` : ''}${b.anf ? `<div class="sub">Anforderungen: ${b.anf}</div>` : ''}</td><td class="n">${b.menge}</td><td>${b.fuer}</td><td class="n">${fe(b.preis * b.menge)}</td></tr>`).join('')}</table>` : '<div class="sub">Noch keine Positionen bestellt.</div>';
+   };
+   $('bestArt').onchange = () => { const a = KATALOG.find((x) => x.id === $('bestArt').value); $('bestInfo').textContent = a ? `${a.gr} · Listenpreis ${fe(a.preis)} € je Einheit` : ''; };
+-  const open = () => { liste(); $('best').style.display = 'flex'; logA('Bestellformular geöffnet', 'blick'); };
++  const open = () => { const m = eingriffGesperrt('best', 0); if (m) { ui.toast(m); return; } liste(); $('best').style.display = 'flex'; logA('Bestellformular geöffnet', 'blick'); };
+   $('bBest').onclick = open; ui.openBestellung = open;
+   $('bestClose').onclick = () => { $('best').style.display = 'none'; };
+   $('bestHilfe').onclick = () => ui.toast(`Gebläse: ${GEB.typ}, Serien-Nr. V1 ${GEB.snr[0]} · Motor: ${MOT.typ} – die Angaben stehen auf den Typenschildern vor Ort.`);
+diff --git a/docs/3d/js/gas-modell.js b/docs/3d/js/gas-modell.js
+index 4269de5..0cfaa56 100644
+--- a/docs/3d/js/gas-modell.js
++++ b/docs/3d/js/gas-modell.js
+@@ -292,6 +292,7 @@ export function setupGas(karte, opt = {}) {
+     falle = karte !== 'G4' && (opt.falle ?? Math.random() < 0.35);
+   }
+   const G = createGas(karte, ursache, falle);
++  if (opt.gwgDefekt != null) G.gwg.defekt = !!opt.gwgDefekt;
+   G.t = 6 * 3600; G.histNext = G.t;
+   for (let i = 0; i < 2 * 3600 / 10; i++) stepGas(G, 10);
+   G.alarme = {}; G.eKwh = 0; G.vGas = 0; G.vDiffus = 0; G.stillT = 0; G.warnT = {};
+@@ -465,10 +466,10 @@ export function messung(G, i, art, log) {
+   }
+   if (art === 'sicht') {
+     const t = [];
+-    if (x.oel < 30) t.push('Ölstand im Schauglas unter MIN');
++    t.push(`Ölstand im Schauglas ca. ${Math.round(x.oel)} %${x.oel < 30 ? ' (unter MIN)' : ''}`);
+     if (u === 'luefter') t.push('Lüfterhaube: Bruchstücke des Lüfterrads, Schleifspuren');
+     if (u === 'lager') t.push('Ölschauglas: Öl dunkel mit feinem Metallabrieb');
+-    if (!t.length) t.push('keine Auffälligkeiten an Gebläsestufe und Motor');
++    if (t.length === 1) t.push('sonst keine Auffälligkeiten an Gebläsestufe und Motor');
+     const s = t.join('; '); log(`${n} Sichtprüfung: ${s}`, 'messung'); return s.charAt(0).toUpperCase() + s.slice(1) + '.';
+   }
+   if (art === 'riemen') {
+diff --git a/docs/3d/js/gas-szene.js b/docs/3d/js/gas-szene.js
+index bce22ad..a033bcc 100644
+--- a/docs/3d/js/gas-szene.js
++++ b/docs/3d/js/gas-szene.js
+@@ -5,7 +5,7 @@ import * as THREE from 'three';
+ import { PG, GEB, MOT, RIEMEN, EXZONEN, vName, setWahl, setRep, setSchloss, einschaltversuch, setKlappe, setEnt, quittieren, setMotorschutz,
+   riemenschutz, nachspannen, oelNachfuellen, k1Ablassen, k1Spuelen, siphonAuffuellen, wsUnterbauen, gaswarngeraet, gwgSicht, gwgTest, gwgTausch, gwgMessFaktor, anmelden, n2Spuelen, gasfreiMessen, messung, BRUNNEN, brunnenWerte, setBrunnenVentil } from './gas-modell.js';
+ import { insts } from './instrumente.js';
+-import { sim, logA } from './anlage-sim.js';
++import { sim, logA, eingriffGesperrt } from './anlage-sim.js';
+ import { f1, f0, noise, gauge, lcd, lamp, plate, senses, makeInstFactory } from './instrumente.js';
+ 
+ const WAHL = { hand: 'HAND', '0': '0', auto: 'AUTO' };
+@@ -15,6 +15,8 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
+   const { box, M, std } = h;
+   const toast = hooks.toast || (() => {});
+   const makeInst = makeInstFactory(scene, M);
++  // Eingriff nur, wenn der Modus ihn erlaubt (Begehung: nur prüfen; Mission: erst nach bestätigtem Befund)
++  const E = (kat, i, fn) => (...a) => { const m = eingriffGesperrt(kat, i); if (m) { toast(m); return; } return fn(...a); };
+   const cx = 165, cz = -40, X = (v) => cx + v;
+   const peM = std(0xe2b53a, { r: 0.55 }), holz = std(0x9c7448, { r: 0.9 });
+   const tube = (pts, r) => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), false, 'centripetal', 0.3), 40, r, 10, false), peM);
+@@ -50,7 +52,10 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
+       ctx.font = `${W * 0.052}px Arial`; ctx.fillText('Zutritt nur mit geprüftem Gaswarngerät', W / 2, Hc * 0.79); ctx.fillText('An- und Abmeldung bei der Leitwarte', W / 2, Hc * 0.88);
+     },
+     actions: () => [
+-      { label: G().angemeldet ? 'Bei der Leitwarte abmelden (Ex-Funkgerät)' : 'Bei der Leitwarte anmelden (Ex-Funkgerät)', fn: () => toast(anmelden(G(), !G().angemeldet, logA)) },
++      { label: G().angemeldet ? 'Bei der Leitwarte abmelden (Ex-Funkgerät)' : 'Bei der Leitwarte anmelden (Ex-Funkgerät)', fn: () => {
++        if (!G().angemeldet && hooks.anmeldePruefung) { const m = hooks.anmeldePruefung(); if (m) { toast(m); return; } }
++        toast(anmelden(G(), !G().angemeldet, logA));
++      } },
+       { label: 'Zur Ladestation der Gaswarngeräte', fn: () => hooks.openDetail && setTimeout(() => hooks.openDetail('gv_lade'), 0) },
+     ] });
+   // Statusanzeige der Gaswarnanlage außen neben der Tür (Leuchtmelder)
+@@ -102,7 +107,7 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
+       { label: `Sichtkontrolle Gerät Nr. ${G().gwg.nr} (Gehäuse, Sensoröffnungen, Akku, Prüfplakette)`, fn: () => toast(gwgSicht(G(), logA)) },
+       { label: 'Anzeigetest mit Prüfgas in der Teststation', fn: () => toast(gwgTest(G(), logA)) },
+       ...(G().gwg.nr === 1 ? [{ label: 'Gerät ins Sperrfach legen und nächstes Gerät nehmen', fn: () => toast(gwgTausch(G(), logA)) }] : []),
+-      { label: 'Gerät einschalten und am Kragen anlegen', fn: () => toast(gaswarngeraet(G(), logA)) },
++      { label: 'Gerät einschalten und am Kragen anlegen', fn: () => { if (sim.modus === 'begehung' && G().gwg.test !== true) { toast('Erst Sichtkontrolle und Anzeigetest – ein ungeprüftes Gerät wird nicht benutzt.'); return; } toast(gaswarngeraet(G(), logA)); } },
+     ] });
+ 
+   // Aufstellungsplan am Eingang innen (Grundriss mit Positionsnummern, „Sie sind hier“)
+@@ -182,9 +187,9 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
+         voll ? 'Gurgelndes Geräusch im Abscheider.' : '', '', `Absaugung: ${lauf ? 'läuft (Unterdruck!)' : 'steht'}`].forEach((t, k) => ctx.fillText(t, W * 0.33, Hc * (0.1 + k * 0.1)));
+     },
+     actions: () => [
+-      { label: 'Kondensat über den Ablasshahn ablassen', fn: () => toast(k1Ablassen(G(), logA)) },
+-      { label: 'Siphon über den Spülanschluss spülen', fn: () => toast(k1Spuelen(G(), logA)) },
+-      { label: 'Siphon mit Wasser auffüllen', fn: () => toast(siphonAuffuellen(G(), logA)) },
++      { label: 'Kondensat über den Ablasshahn ablassen', fn: E('k1', 0, () => toast(k1Ablassen(G(), logA))) },
++      { label: 'Siphon über den Spülanschluss spülen', fn: E('k1', 0, () => toast(k1Spuelen(G(), logA))) },
++      { label: 'Siphon mit Wasser auffüllen', fn: E('k1', 0, () => toast(siphonAuffuellen(G(), logA))) },
+     ] });
+   makeInst('gv_pdi', { name: 'Differenzdruck Flammendurchschlagsicherung', tag: 'PDI 803', pos: [X(4.45), 2.22, cz + 0.3], size: 0.3, aspect: 0.55,
+     info: 'Druckverlust über der Flammendurchschlagsicherung (Deflagrationssicherung mit Flammenfilter). Normal wenige mbar; ein steigender Differenzdruck zeigt einen zugesetzten Flammenfilter. Das Filterelement ist Teil der Baumusterprüfung und darf nur durch ein baugleiches ersetzt werden.',
+@@ -228,7 +233,7 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
+     makeInst(`gv_oel${i}`, { name: `Ölschauglas Gebläsestufe ${nr}`, tag: `Öl ${nr}`, pos: [X(1.72), 0.42, z0 + s * 0.32], rotY: ry, size: 0.1, round: true, res: 128,
+       info: 'Ölstand im Getrieberaum (Synchronisationszahnräder und Lager). Sollstand Schauglasmitte. Zu wenig Öl führt zu erhöhter Lagertemperatur und hartem Laufgeräusch, im Extremfall zum Fressen der Zahnräder.',
+       draw: (ctx, W) => { const v = x(); ctx.fillStyle = '#2b2f33'; ctx.fillRect(0, 0, W, W); ctx.fillStyle = '#f5f6fa'; ctx.beginPath(); ctx.arc(W / 2, W / 2, W * 0.42, 0, 7); ctx.fill(); ctx.save(); ctx.beginPath(); ctx.arc(W / 2, W / 2, W * 0.42, 0, 7); ctx.clip(); ctx.fillStyle = '#c69c3f'; ctx.fillRect(0, W * (0.92 - v.oel / 100 * 0.84), W, W); ctx.restore(); ctx.strokeStyle = '#111'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(W * 0.15, W / 2); ctx.lineTo(W * 0.85, W / 2); ctx.stroke(); },
+-      actions: () => [{ label: 'Öl nachfüllen (Sorte laut Typenschild)', fn: () => toast(oelNachfuellen(G(), i, logA)) }] });
++      actions: () => [{ label: 'Öl nachfüllen (Sorte laut Typenschild)', fn: E('oel', i, () => toast(oelNachfuellen(G(), i, logA))) }] });
+     makeInst(`gv_rs${i}`, { name: `Riemenschutz ${nr}`, tag: `Riementrieb ${nr}`, pos: [X(0.7), 0.95, z0 + s * 0.58], rotY: ry, size: 0.42, aspect: 0.32, res: 256,
+       info: `Schutzhaube des Keilriementriebs. Nur bei stehendem, gegen Wiedereinschalten gesichertem Antrieb öffnen. Riemen: ${RIEMEN}. Riemen werden immer satzweise getauscht.`,
+       draw: (ctx, W, Hc) => { ctx.fillStyle = '#e0a020'; ctx.fillRect(0, 0, W, Hc); ctx.fillStyle = '#111'; ctx.font = `bold ${W * 0.06}px Arial`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Nur bei Stillstand öffnen!', W / 2, Hc * 0.35); ctx.font = `${W * 0.045}px Arial`; ctx.fillText('3 × SPZ 1250 Lw · leitfähig ISO 1813', W / 2, Hc * 0.72); },
+@@ -237,7 +242,7 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
+         return [
+           { label: v.schutzAb ? 'Riemenschutz wieder anbringen' : 'Riemenschutz abnehmen', fn: () => { riemenschutz(G(), i, !v.schutzAb, logA); if (v.schutzAb && v.run) toast('Achtung: Antrieb läuft – offener Riementrieb!'); } },
+           { label: 'Riemen begutachten und Spannung prüfen', fn: () => toast(messung(G(), i, 'riemen', logA)) },
+-          { label: 'Riemen nachspannen (Motorwippe)', fn: () => toast(nachspannen(G(), i, logA)) },
++          { label: 'Riemen nachspannen (Motorwippe)', fn: E('riemen', i, () => toast(nachspannen(G(), i, logA))) },
+         ];
+       } });
+     makeInst(`gv_mot${i}`, { name: `Motor ${nr} (Typenschild, Klemmenkasten)`, tag: `M ${nr}`, pos: [X(0), 0.7, z0 + s * 1.28], rotY: ry, size: 0.2, aspect: 0.7, res: 128,
+@@ -279,19 +284,19 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
+         ctx.fillStyle = '#111'; ctx.font = `${W * 0.12}px Arial`; ctx.fillText(v < 3 ? 'ZU' : v > 95 ? 'AUF' : `${Math.round(v)} %`, W / 2, Hc * 0.74);
+       },
+       actions: () => [
+-        { typ: 'zahl', label: 'Stellung (Handhebel)', wert: Math.round(x()[seite === 's' ? 'hs' : 'hd']), min: 0, max: 100, einheit: '% offen', fn: (v) => setKlappe(G(), i, seite, v, logA) },
+-        { label: 'Ganz öffnen', fn: () => setKlappe(G(), i, seite, 100, logA) },
+-        { label: 'Schließen', fn: () => setKlappe(G(), i, seite, 0, logA) },
++        { typ: 'zahl', label: 'Stellung (Handhebel)', wert: Math.round(x()[seite === 's' ? 'hs' : 'hd']), min: 0, max: 100, einheit: '% offen', fn: E('klappe', i, (v) => setKlappe(G(), i, seite, v, logA)) },
++        { label: 'Ganz öffnen', fn: E('klappe', i, () => setKlappe(G(), i, seite, 100, logA)) },
++        { label: 'Schließen', fn: E('klappe', i, () => setKlappe(G(), i, seite, 0, logA)) },
+       ] });
+     klappe(`gv_hs${i}`, 's', `HV 8${i + 1}1`, `Saugklappe ${nr}`, [X(2.3), 1.55, z0 + s * 0.25], 'Absperrklappe in der Saugleitung des Verdichters. Im Betrieb ganz offen. Zum Absperren nach der Druckklappe schließen.');
+     klappe(`gv_hd${i}`, 'd', `HV 8${i + 1}2`, `Druckklappe ${nr}`, [X(-2.4), 2.12, z0 + s * 0.25], 'Absperrklappe in der Druckleitung zum Drucksammler. Im Betrieb ganz offen. Zum Absperren zuerst schließen – sie trennt den Verdichter vom Druck der Gasabgabe.');
+     makeInst(`gv_ent${i}`, { name: `Entspannungsventil ${nr} (Abblaseleitung über Dach)`, tag: `V 8${i + 1}3`, pos: [X(-1.3), 1.42, z0 + s * 0.4], rotY: ry, size: 0.15, aspect: 0.6, res: 128,
+       info: 'Entspannt den abgesperrten Verdichter über die Abblaseleitung ins Freie. Erst öffnen, wenn Saug- und Druckklappe geschlossen sind – sonst strömt Gas aus dem Netz ab.',
+       draw: (ctx, W, Hc) => { const a = x().ent; ctx.fillStyle = a ? '#ffeaa7' : '#ecf0f1'; ctx.fillRect(0, 0, W, Hc); ctx.fillStyle = '#111'; ctx.font = `bold ${W * 0.15}px Arial`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`V 8${i + 1}3`, W / 2, Hc * 0.3); ctx.font = `${W * 0.14}px Arial`; ctx.fillText(a ? 'offen' : 'zu', W / 2, Hc * 0.72); },
+-      actions: () => [{ typ: 'wahl', label: 'Entspannungsventil', wert: x().ent ? 'auf' : 'zu', optionen: [['zu', 'ZU'], ['auf', 'AUF']], fn: (v) => setEnt(G(), i, v === 'auf', logA) },
++      actions: () => [{ typ: 'wahl', label: 'Entspannungsventil', wert: x().ent ? 'auf' : 'zu', optionen: [['zu', 'ZU'], ['auf', 'AUF']], fn: E('ent', i, (v) => setEnt(G(), i, v === 'auf', logA)) },
+         { typ: 'titel', label: 'Vorbereitung zum Öffnen (Spülanschluss)' },
+-        { label: 'Mit Stickstoff spülen (N₂-Flasche am Spülanschluss)', fn: () => toast(n2Spuelen(G(), i, logA)) },
+-        { label: 'Gasfreiheit am Spülanschluss messen (Gaswarngerät mit Pumpe)', fn: () => toast(gasfreiMessen(G(), i, logA)) }] });
++        { label: 'Mit Stickstoff spülen (N₂-Flasche am Spülanschluss)', fn: E('ent', i, () => toast(n2Spuelen(G(), i, logA))) },
++        { label: 'Gasfreiheit am Spülanschluss messen (Gaswarngerät mit Pumpe)', fn: E('ent', i, () => toast(gasfreiMessen(G(), i, logA))) }] });
+     makeInst(`gv_sk${i}`, { name: `Vor-Ort-Steuerstelle ${nr}`, tag: `=+SK ${nr}`, pos: [X(2.7), 1.36, pz + s * 0.09], rotY: ry, size: 0.32, aspect: 1.0,
+       info: 'Vor-Ort-Bedienung: Wahlschalter HAND/0/AUTO (AUTO = Regelung PIC 801, V2 übernimmt automatisch als Reserve) und abschließbarer Reparaturschalter (Lasttrennschalter, ex-geschützt) zum sicheren Freischalten.',
+       draw: (ctx, W, Hc) => {
+@@ -307,7 +312,7 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
+           { typ: 'wahl', label: 'Wahlschalter', wert: v.wahl, optionen: [['hand', 'HAND'], ['0', '0'], ['auto', 'AUTO']], fn: (w) => setWahl(G(), i, w, logA) },
+           { typ: 'wahl', label: 'Reparaturschalter', wert: v.rep ? 'ein' : 'aus', optionen: [['ein', 'EIN'], ['aus', '0']], fn: (w) => { const m = setRep(G(), i, w === 'ein', logA); if (m) toast(m); } },
+           { label: v.schloss ? 'Vorhängeschloss entfernen' : 'Vorhängeschloss anbringen (gegen Wiedereinschalten sichern)', fn: () => { const m = setSchloss(G(), i, !v.schloss, logA); if (m) toast(m); } },
+-          { label: 'Störung quittieren', fn: () => toast(quittieren(G(), i, logA)) },
++          { label: 'Störung quittieren', fn: E('quitt', i, () => toast(quittieren(G(), i, logA))) },
+           { label: 'Wirksamkeit der Freischaltung prüfen (Einschaltversuch)', fn: () => toast(einschaltversuch(G(), i, logA)) },
+         ];
+       } });
+@@ -337,10 +342,10 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
+     },
+     actions: () => [
+       { typ: 'titel', label: 'Motorschutzschalter (Einstellwert)' },
+-      { typ: 'zahl', label: 'Motorschutz V1', wert: +G().g[0].ms.toFixed(1), min: 1, max: 20, einheit: 'A', fn: (v) => setMotorschutz(G(), 0, v, logA) },
+-      { typ: 'zahl', label: 'Motorschutz V2', wert: +G().g[1].ms.toFixed(1), min: 1, max: 20, einheit: 'A', fn: (v) => setMotorschutz(G(), 1, v, logA) },
++      { typ: 'zahl', label: 'Motorschutz V1', wert: +G().g[0].ms.toFixed(1), min: 1, max: 20, einheit: 'A', fn: E('ms', 0, (v) => setMotorschutz(G(), 0, v, logA)) },
++      { typ: 'zahl', label: 'Motorschutz V2', wert: +G().g[1].ms.toFixed(1), min: 1, max: 20, einheit: 'A', fn: E('ms', 1, (v) => setMotorschutz(G(), 1, v, logA)) },
+       { typ: 'titel', label: 'Instandsetzung durch Fachfirma' },
+-      { label: 'Arbeitsfreigabe (Erlaubnisschein) für V1 ausstellen', fn: () => hooks.freigabe && setTimeout(() => hooks.freigabe(), 0) },
++      { label: 'Arbeitsfreigabe (Erlaubnisschein) für V1 ausstellen', fn: E('frg', 0, () => hooks.freigabe && setTimeout(() => hooks.freigabe(), 0)) },
+     ] });
+ 
+   // ---------------------------------------------------------------- Lüftung: Querlüftung (Zuluft unten West, Abluftventilator oben Ost)
+@@ -363,9 +368,9 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
+       senses(ctx, W, Hc, 'Hauptsammler zwischen Rohrbrücke und Station', sack ? ['Die Leitung hängt zwischen zwei Auflagern sichtbar durch,', 'das mittlere Auflager ist abgesackt und schief.', 'Gluckern und stoßweises Rauschen in der Leitung.'] : g.ws.prov ? ['Leitung provisorisch mit Kantholz unterbaut,', 'Gefälle zur Station wiederhergestellt.', 'Kein Gluckern mehr.'] : ['Leitung liegt auf allen Auflagern auf,', 'gleichmäßiges Gefälle zur Station.', 'Strömungsgeräusch unauffällig.'], true);
+     },
+     actions: () => [
+-      { label: 'Gefälle prüfen (Wasserwaage / Schlauchwaage)', fn: () => { const g = G(), sack = g.ws.aktiv && !g.ws.prov; const t = sack ? 'Senke von ca. 60 cm zwischen den Auflagern, Gegengefälle von der Station weg.' : 'Gleichmäßiges Gefälle ca. 1,5 % zur Station.'; logA(`Hauptsammler Gefälle geprüft: ${t}`, 'messung'); toast(t); } },
++      { label: 'Gefälle prüfen (Wasserwaage / Schlauchwaage)', fn: () => { const g = G(), sack = g.ws.aktiv && !g.ws.prov; const t = sack ? 'Gegengefälle ca. −2 % von der Station weg, Senke von ca. 60 cm zwischen den Auflagern.' : 'Gleichmäßiges Gefälle ca. 1,5 % zur Station.'; logA(`Hauptsammler Gefälle geprüft: ${t}`, 'messung'); toast(t); } },
+       { label: 'Leitung abhören', fn: () => { const g = G(), sack = g.ws.aktiv && !g.ws.prov; const t = sack ? 'Gluckern, stoßweises Rauschen im Takt der Druckschwankungen.' : 'Gleichmäßiges Strömungsrauschen.'; logA(`Hauptsammler abgehört: ${t}`, 'messung'); toast(t); } },
+-      { label: 'Leitung provisorisch unterbauen (anheben)', fn: () => toast(wsUnterbauen(G(), logA)) },
++      { label: 'Leitung provisorisch unterbauen (anheben)', fn: E('ws', 0, () => toast(wsUnterbauen(G(), logA))) },
+     ] });
+   makeInst('gv_fk', { name: 'Bedienfeld Hochtemperaturfackel', tag: 'F 902', pos: [152.2, 1.25, -25.93], size: 0.36, aspect: 0.8,
+     info: 'Hochtemperaturfackel mit geschlossener Brennkammer (≥ 1.000 °C). Sie verbrennt das Gas, das das BHKW nicht abnehmen kann.',
+@@ -397,7 +402,7 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
+     draw: (ctx, W, Hc) => { ctx.fillStyle = '#ecf0f1'; ctx.fillRect(0, 0, W, Hc); ctx.fillStyle = '#111'; ctx.font = `bold ${W * 0.15}px Arial`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(`Ltg. ${BRUNNEN.leitung}`, W / 2, Hc * 0.08); ctx.font = `${W * 0.13}px Arial`; ctx.fillText(`${Math.round(G().br.ventil)} % offen`, W / 2, Hc * 0.5); },
+     detail: (ctx, W, Hc) => { const b = bw(); lcd(ctx, W, Hc, `${BRUNNEN.gs} · Leitung ${BRUNNEN.leitung} (${BRUNNEN.name})`, [`Regelarmatur ${Math.round(G().br.ventil)} % offen`, `p Sammelstation −${f1(b.pGs)} mbar`, `p Brunnen ca. −${f1(b.pB)} mbar`, b.o2 > 2 ? { t: `O2 ${f1(b.o2)} %  übersaugt`, c: '#ff7675' } : b.aus ? { t: 'Brunnen untersaugt', c: '#ffeaa7' } : `CH4 ${f1(b.ch4)} %  O2 ${f1(b.o2)} %`], { lcdH: 0.62, fs: 0.07 }); },
+     actions: () => [
+-      { typ: 'zahl', label: 'Stellung Regelarmatur', wert: Math.round(G().br.ventil), min: 0, max: 100, einheit: '% offen', fn: (v) => setBrunnenVentil(G(), v, logA) },
++      { typ: 'zahl', label: 'Stellung Regelarmatur', wert: Math.round(G().br.ventil), min: 0, max: 100, einheit: '% offen', fn: E('brunnen', 0, (v) => setBrunnenVentil(G(), v, logA)) },
+       { label: 'Am Messstutzen der Leitung messen', fn: () => messeB(`${BRUNNEN.gs} Leitung ${BRUNNEN.leitung}`) },
+       { label: 'Querschnitt durch Deponie und Brunnen ansehen', fn: () => hooks.querschnitt && hooks.querschnitt() },
+     ] });
+diff --git a/docs/3d/js/missionen.js b/docs/3d/js/missionen.js
+index 6578361..e16fb2c 100644
+--- a/docs/3d/js/missionen.js
++++ b/docs/3d/js/missionen.js
+@@ -5,6 +5,8 @@ import { sim, startSzenario, logText, logA } from './anlage-sim.js';
+ import { PG, KARTEN, VOR_ORT_BEHEBBAR, BEDARF, KATALOG, GEB, MOT, FREIGABE_PUNKTE } from './gas-modell.js';
+ import { f0, f1 } from './instrumente.js';
+ import { sammleBericht, renderBericht, berichtAlsPDF } from './bericht.js';
++import { initStationen, begehungFertig, codePruefen, freischalten, laden, ST } from './stationen.js';
++import { initBefund } from './befund.js';
+ 
+ const $ = (id) => document.getElementById(id);
+ const hat = (re) => sim.log.some((l) => re.test(l.text));
+@@ -99,7 +101,7 @@ function chkSymptom(k) {
+     ['Motor geprüft (Sichtprüfung oder Isolationsmessung am freigeschalteten Motor)', () => hat(/V1 Sichtprüfung/) || hat(/V1 Isolationswiderstand/), 'Ein Wicklungsschaden zeigt sich bei der Isolationsmessung, ein gebrochenes Lüfterrad bei der Sichtprüfung der Lüfterhaube.'],
+   ];
+ }
+-const chkDiagnose = () => [['Ursache richtig festgestellt (Auswahl in der Meldung)', () => sim.diagnose === U0(), 'Die Diagnose entscheidet, ob vor Ort behoben werden kann oder ein Ersatzteil bestellt werden muss.']];
++const chkDiagnose = () => [['Ursache richtig festgestellt (Befund an die Leitwarte)', () => sim.diagnose === U0(), 'Die Diagnose entscheidet, ob vor Ort behoben werden kann oder ein Ersatzteil bestellt werden muss.']];
+ // Sicherheit beim Zugang zum Ex-Bereich (DGUV Regel 114-004, DGUV Information 213-057)
+ const INNEN = /^(angesehen: (PI 8|K1|PDI|QI|GWA|Ex-Zonenplan|Steuerung|V[12] |Typenschild|Öl|Riementrieb|M V|TI|HV|V 8|=\+SK|Lüftung)|V[12] (?!.*Wahlschalter)|K1 )/;
+ const innenIdx = () => pidx(INNEN);
+@@ -171,7 +173,7 @@ const REIHENFOLGE = 'Status Gaswarnanlage am Eingang prüfen – Gaswarngerät:
+ 
+ function gasMission(karte, art = 'karte') {
+   const zufall = art === 'zufall';
+-  const ziel = 'Stelle die Ursache vor Ort fest. Kann sie ohne Ersatzteil beseitigt werden, tu das. Sonst nimm die baugleiche Reserve V2 sicher in Betrieb, nimm V1 ex-gerecht außer Betrieb und bestelle das passende Ersatzteil – unter Beachtung der Anforderungen im Ex-Bereich (Explosionsschutzdokument, Typenschilder). Gib eine Meldung mit der festgestellten Ursache an die Schichtleitung ab.';
++  const ziel = 'Stelle die Ursache vor Ort fest und melde den Befund an die Leitwarte (Ursache mit zwei Belegen: Messstelle, Ist-Wert, Normalwert) – vorher wird nichts verstellt, behoben oder bestellt. Kann sie ohne Ersatzteil beseitigt werden, tu das. Sonst nimm die baugleiche Reserve V2 sicher in Betrieb, nimm V1 ex-gerecht außer Betrieb und bestelle das passende Ersatzteil – unter Beachtung der Anforderungen im Ex-Bereich (Explosionsschutzdokument, Typenschilder). Gib zum Schluss eine Meldung an die Schichtleitung ab.';
+   const symptom = `Gasverdichterstation der Deponie, Schichtbeginn. ${SYMPTOM[karte]}`;
+   return {
+     id: zufall ? 'gas_zufall' : `gas_${karte}`, titel: zufall ? 'Störung Gasverdichter (Zufallskarte)' : `Gasverdichter: ${KARTEN[karte].kurz}`, karte, gas: karte,
+@@ -215,6 +217,11 @@ function gasMission(karte, art = 'karte') {
+ }
+ 
+ export const MISSIONEN = [
++  {
++    id: 'begehung', begehung: true, titel: 'Begehung der Gasverdichterstation (Stationenlernen)', bereich: 'Gasverdichterstation · Pflicht vor den Störungsmissionen', dauer: 'ca. 4–5 UStd', stufe: 1,
++    auftrag: `Geht den Gasweg in fester Reihenfolge ab – ${ST.length} Stationen vom Zugang über Gasbrunnen, Sammelstation und Saugseite bis zu Verdichter, Steuerung, Reserve und Verwertung. An jeder Station lest ihr Werte ab, messt und beantwortet Fragen mit Infoblatt, Datenblatt und Betriebsanleitung. Die Werte braucht ihr später für die Störungssuche.`,
++    lehrer: 'Fortschritt wird im Browser gespeichert; nach jeder Station erscheint ein Code (Gruppenname + Code) für den Wechsel an einen anderen Rechner. Gaswarngerät Nr. 1 ist in der Begehung immer defekt (Anzeigetest 29 statt 50 % UEG). Eingriffe sind gesperrt, Freischalten von V1 (Station 7) ist erlaubt. Der Abschlusscode S8-… schaltet die Störungsmissionen mit Bericht frei; ohne ihn laufen sie im Erkundungsmodus (ein Befundversuch, kein Bericht).',
++  },
+   {
+     id: 'frei', titel: 'Freies Üben', bereich: 'Gasverdichterstation', dauer: 'offen', stufe: 1, start: 'verdichter', vorlauf: 2,
+     auftrag: 'Normalbetrieb ohne Störung. Begehe die Gasverdichterstation, lies die Vor-Ort-Instrumente ab und vergleiche sie mit der Leitwarte. Wie groß sind die Druckverluste zwischen PI 801 und PI 811? Welche Ex-Kennzeichnung tragen Gebläse und Motor?',
+@@ -230,6 +237,12 @@ export const MISSIONEN = [
+ 
+ export function initMissionen({ ui, walk, setExam }) {
+   let aktiv = null, ctx = null, bericht = null;
++  const stationen = initStationen({ ui, walk });
++  const reset = () => { aktiv = null; ui.diagnose = null; ctx = null; sim.modus = 'frei'; $('misBar').style.display = 'none'; document.body.classList.remove('mission'); setExam(false); ui.erklaer = true; };
++  const befund = initBefund({ ui, onScheitern: () => { reset(); open(); }, onAbbruch: () => $('bEnde').click() });
++  ui.zugang = (id) => stationen.zugang(id) || befund.zugang(id);
++  ui.anmeldePruefung = befund.anmeldePruefung;
++  $('bBefund').onclick = () => befund.open();
+   const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
+   $('misList').innerHTML = MISSIONEN.map((m) => `<div class="mis">
+     <div class="misT"><b>${m.titel}</b><span class="st" title="Schwierigkeit">${stars(m.stufe)}</span></div>
+@@ -239,27 +252,45 @@ export function initMissionen({ ui, walk, setExam }) {
+     <button class="btn on" data-m="${m.id}">▶ Mission starten</button></div>`).join('');
+   ui.overlays.push('mis', 'brief', 'ausw');
+ 
+-  const open = () => { $('spSel').value = String(sim.speed); $('mis').style.display = 'flex'; };
++  const status = () => {
++    const s = laden(), fertig = begehungFertig();
++    $('misStatus').innerHTML = fertig ? `<div class="msOk">✓ Begehung abgeschlossen (${s.name.replace(/</g, '&lt;')}) – Störungsmissionen mit Befund und Bericht.</div>`
++      : `<div class="msNo">Die Begehung ist noch nicht abgeschlossen${s && s.st ? ` (Stand: Station ${s.st} von ${ST.length})` : ''}. Störungsmissionen laufen im <b>Erkundungsmodus</b>: ein Befundversuch, kein Bericht.
++        <details><summary>Freischaltcode eingeben (Begehung an einem anderen Rechner abgeschlossen)</summary>
++        <div class="msCode"><input id="msName" placeholder="Gruppenname wie bei der Begehung" autocomplete="off"><input id="msCode" placeholder="Code S8-…" autocomplete="off"><button class="btn" id="msOkB">Freischalten</button></div></details></div>`;
++    if (!fertig) $('msOkB').onclick = () => {
++      const name = $('msName').value.trim(), n = codePruefen(name, $('msCode').value);
++      if (!n) return ui.toast('Code und Gruppenname passen nicht zusammen.');
++      freischalten(name, n); ui.toast(n >= ST.length ? 'Missionen freigeschaltet.' : `Code für Station ${n} – die Begehung geht bei Station ${n + 1} weiter.`); status();
++    };
++  };
++  const open = () => { $('spSel').value = String(sim.speed); status(); $('mis').style.display = 'flex'; };
+   $('bMis').onclick = open; $('bMis2').onclick = open;
+   $('misClose').onclick = () => { $('mis').style.display = 'none'; };
+   $('spSel').onchange = () => { sim.speed = +$('spSel').value; };
+   $('misList').onclick = (e) => {
+     const id = e.target.dataset.m; if (!id) return;
+     let m = MISSIONEN.find((x) => x.id === id);
++    if (stationen.aktiv()) stationen.ende();
++    if (m.begehung) { reset(); $('mis').style.display = 'none'; stationen.start(); return; }
+     if (m.wuerfel) m = m.wuerfel();
+     const exam = $('misExam').checked; ui.erklaer = !exam; setExam(exam);
+-    startSzenario({ gas: m.gas || null, gasOpt: m.gasOpt || {}, speed: m.speed || +$('spSel').value, titel: `Mission „${m.titel}“${exam ? ' (Prüfungsmodus)' : ''}` });
+-    ui.diagnose = !!m.gas;
++    const erkunden = !!m.gas && !begehungFertig();
++    startSzenario({ gas: m.gas || null, gasOpt: m.gasOpt || {}, speed: m.speed || +$('spSel').value, titel: `Mission „${m.titel}“${exam ? ' (Prüfungsmodus)' : ''}${erkunden ? ' (Erkundung)' : ''}` });
++    sim.modus = !m.gas ? 'frei' : erkunden ? 'erkunden' : 'mission';
++    ui.diagnose = false; befund.reset(); $('bBefund').style.display = m.gas ? '' : 'none';
+     aktiv = m; ctx = { t0: performance.now(), tSim0: sim.G.t, exam, werteStart: m.werte ? m.werte() : [] };
+     $('mis').style.display = 'none';
+     $('briefT').textContent = m.titel; $('briefM').textContent = `${m.bereich} · ${m.dauer}`; $('briefA').textContent = m.auftragStart || m.auftrag;
+     $('brief').style.display = 'flex'; $('misBar').style.display = 'flex'; document.body.classList.add('mission'); $('misName').textContent = m.titel;
+   };
+   $('briefGo').onclick = () => { $('brief').style.display = 'none'; walk.enter(aktiv ? aktiv.start : 'verdichter'); if (aktiv) ui.showPLS(); };
+-  $('bAuftrag').onclick = () => { $('brief').style.display = 'flex'; };
++  $('bAuftrag').onclick = () => { if (sim.modus === 'begehung') stationen.toggle(); else $('brief').style.display = 'flex'; };
+ 
+   $('bEnde').onclick = () => {
++    if (sim.modus === 'begehung') { stationen.ende(); return; }
+     if (!aktiv) return;
++    if (sim.modus === 'erkunden') { logA(`Mission „${aktiv.titel}“ beendet (Erkundung)`, 'sys'); befund.scheitern(); return; }
+     if (!ctx.beendet) { logA(`Mission „${aktiv.titel}“ beendet`, 'sys'); ctx.beendet = true; }
+     bericht = sammleBericht(aktiv, ctx);
+     $('auswT').textContent = aktiv.titel;
+@@ -279,6 +310,6 @@ export function initMissionen({ ui, walk, setExam }) {
+     try { await navigator.clipboard.writeText(txt); ui.toast('Bericht und Protokoll kopiert.'); } catch { ui.toast('Kopieren nicht möglich.'); }
+   };
+   $('auswClose').onclick = () => { $('ausw').style.display = 'none'; };
+-  $('auswNeu').onclick = () => { $('ausw').style.display = 'none'; aktiv = null; ui.diagnose = null; ctx = null; $('misBar').style.display = 'none'; document.body.classList.remove('mission'); setExam(false); ui.erklaer = true; open(); };
++  $('auswNeu').onclick = () => { $('ausw').style.display = 'none'; reset(); open(); };
+   setInterval(() => { if (aktiv) { const s = Math.floor((performance.now() - ctx.t0) / 1000); $('misTime').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; } }, 1000);
+ }
+diff --git a/docs/3d/js/stationen.js b/docs/3d/js/stationen.js
+new file mode 100644
+index 0000000..4ae9a02
+--- /dev/null
++++ b/docs/3d/js/stationen.js
+@@ -0,0 +1,342 @@
++// Begehung als Stationenlernen: acht Stationen in fester Reihenfolge entlang des Gaswegs.
++// An jeder Station Aufgaben (ablesen, messen, mit Infoblatt, Datenblatt oder Betriebsanleitung beantworten);
++// die nächste Station wird erst frei, wenn alle Aufgaben richtig sind. Fortschritt im Browser (localStorage)
++// und als Code je Station (für den Wechsel an einen anderen Rechner). Der Abschlusscode schaltet die
++// Störungsmissionen frei (ohne ihn laufen sie im Erkundungsmodus, siehe befund.js).
++import { sim, logA, startSzenario } from './anlage-sim.js';
++import { brunnenWerte, PG } from './gas-modell.js';
++import { f0, f1 } from './instrumente.js';
++
++const $ = (id) => document.getElementById(id);
++const KEY = 'aez3d_begehung_v1';
++const G = () => sim.G, V = (i) => sim.G.g[i];
++const hat = (re) => sim.log.some((l) => re.test(l.text));
++const bw = () => brunnenWerte(sim.G);
++
++// Aufgabentypen: zahl (ref = Zahl oder Funktion, tol, abs = Vorzeichen egal), wahl (opt, r = Index), aktion (ok = Funktion)
++export const ST = [
++  { titel: 'Zugang und Sicherheit', ort: [['verdichter', 'Eingang Verdichterstation']],
++    material: 'Info 7 Kap. 2 · Info 8 Kap. 3 · Schild am Eingang · Ladestation · Ex-Zonenplan',
++    inst: ['gv_eingang', 'gv_status', 'gv_lade', 'gv_ex', 'gv_plan', 'gv_gw', 'gv_lueft'],
++    auf: [
++      { id: 'status', typ: 'aktion', f: 'Statusanzeige der Gaswarnanlage am Eingang ansehen.', ok: () => hat(/angesehen: Status Gaswarnanlage/), h: 'Leuchtmelder links neben der Tür anklicken.' },
++      { id: 'statusW', typ: 'wahl', f: 'Was zeigt die Statusanzeige, und was folgt daraus?', opt: ['Gelb – Voralarm, Betreten nur mit Atemschutz', 'Grün – Normalbetrieb, Betreten mit geprüftem Gaswarngerät erlaubt', 'Rot – Hauptalarm, nicht betreten', 'Grün – Betreten ohne weitere Prüfung erlaubt'], r: 1, h: 'Info 7 Kap. 2 und der Text zur Statusanzeige.' },
++      { id: 'gwg1', typ: 'aktion', f: 'Gaswarngerät Nr. 1 in der Ladestation prüfen: Sichtkontrolle und Anzeigetest.', ok: () => hat(/Gaswarngerät Nr\. 1: Anzeigetest/) && hat(/Gaswarngerät Nr\. 1: Sichtkontrolle/), h: 'Ladestation neben der Tür, beide Prüfungen durchführen.' },
++      { id: 'gwg1W', typ: 'zahl', f: 'Prüfgas 50 % UEG Methan: Welchen Wert zeigt Gerät Nr. 1 an?', e: '% UEG', ref: 29, tol: 0.5, h: 'Ergebnis des Anzeigetests (Meldung bzw. Protokoll).' },
++      { id: 'gwg1M', typ: 'wahl', f: 'Wie gehen Sie mit Gerät Nr. 1 um?', opt: ['Benutzen – die Abweichung ist gering', 'Benutzen und die Anzeige im Kopf verdoppeln', 'Ins Sperrfach legen und ein anderes Gerät prüfen', 'Ausschalten und ohne Gerät hineingehen'], r: 2, h: 'Text an der Ladestation, Info 7 Kasten „Gaswarngerät richtig benutzen“.' },
++      { id: 'gwg2', typ: 'aktion', f: 'Gerät Nr. 2 prüfen (Sichtkontrolle, Anzeigetest), einschalten und anlegen.', ok: () => G().gwg.nr === 2 && G().gwg.sicht && G().gwg.test === true && G().gaswarn, h: 'Erst Gerät Nr. 1 ins Sperrfach legen.' },
++      { id: 'alarm1', typ: 'zahl', f: 'Bei welcher Methankonzentration gibt das Gerät Alarm 1?', e: '% UEG', ref: 10, tol: 0, h: 'Text an der Ladestation.' },
++      { id: 'anm', typ: 'aktion', f: 'Per Ex-Funkgerät bei der Leitwarte anmelden.', ok: () => G().angemeldet, h: 'Schild am Eingang. Die Leitwarte will ein geprüftes, eingeschaltetes Gerät.' },
++      { id: 'zone', typ: 'wahl', f: 'Ex-Zonenplan: Welche Anforderungen gelten für Geräte in Zone 1 der Station?', opt: ['Kategorie 3G, Explosionsgruppe IIC, T1', 'Kategorie 2G, Explosionsgruppe IIA, mindestens T3', 'Kategorie 1G, Explosionsgruppe IIB, T6', 'Keine – Anforderungen gibt es nur in Zone 0'], r: 1, h: 'Ex-Zonenplan am Eingang anklicken, Info 8 Kap. 3.' },
++      { id: 'gwa', typ: 'wahl', f: 'Gaswarnanlage im Raum: Was passiert bei Voralarm (10 % UEG)?', opt: ['Die Verdichter schalten sofort ab', 'Die Zwangslüftung schaltet ein, die Leitwarte bekommt eine Meldung', 'Nichts – erst bei 20 % UEG reagiert die Anlage', 'Die Fackel schaltet ab'], r: 1, h: 'Anzeige der Gaswarnanlage (GWA) innen neben der Tür.' },
++      { id: 'lw', typ: 'zahl', f: 'Grundlüftung: Wie oft wird die Raumluft je Stunde mindestens gewechselt?', e: '-fach je h', ref: 5, tol: 0, h: 'Lüftung an der Westwand innen, Info 7.' },
++    ] },
++  { titel: 'Gasbrunnen GB 1.03', ort: [['gasbrunnen', 'Gasbrunnen GB 1.03']],
++    material: 'Info 1 Kap. 1 und 2 · Info 4 (Über- und Untersaugung) · Querschnitt am Brunnenkopf',
++    inst: ['gb_kopf'],
++    auf: [
++      { id: 'gbMess', typ: 'aktion', f: 'Am Messstutzen des Brunnenkopfs messen.', ok: () => hat(/^Handmessung Brunnen GB 1\.03: Unterdruck/), h: 'Brunnenkopf anklicken.' },
++      { id: 'gbP', typ: 'zahl', f: 'Unterdruck am Brunnenkopf', e: 'mbar', ref: () => bw().pB, tol: 1.5, abs: true },
++      { id: 'gbCH4', typ: 'zahl', f: 'Methan CH₄ im Brunnengas', e: 'Vol.-%', ref: () => bw().ch4, tol: 1.5 },
++      { id: 'gbO2', typ: 'zahl', f: 'Sauerstoff O₂ im Brunnengas', e: 'Vol.-%', ref: () => bw().o2, tol: 0.3 },
++      { id: 'gbQ', typ: 'zahl', f: 'Gasmenge aus dem Brunnen', e: 'm³/h', ref: () => bw().q, tol: 1 },
++      { id: 'qs', typ: 'aktion', f: 'Querschnitt durch Deponie und Brunnen ansehen.', ok: () => hat(/Querschnitt Deponie angesehen/), h: 'Aktion am Brunnenkopf.' },
++      { id: 'ueber', typ: 'wahl', f: 'Was passiert, wenn der Brunnen zu stark abgesaugt wird (Übersaugung)?', opt: ['Es kommt mehr Methan, das BHKW leistet mehr', 'Luft wird in den Deponiekörper gezogen: O₂ steigt, CH₄ sinkt, Brandgefahr', 'Der Brunnen läuft mit Wasser voll', 'Nichts – der Unterdruck wird an der Station geregelt'], r: 1, h: 'Info 4, Tabelle Über- und Untersaugung.' },
++    ] },
++  { titel: 'Gassammelstation GS 1 und Hauptsammler', ort: [['gs1', 'Gassammelstation GS 1'], ['hauptsammler', 'Hauptsammler']],
++    material: 'Info 1 Kap. 2 · Info 5 Kap. 3 (Wassersäcke)',
++    inst: ['gs_rv', 'gv_ws'],
++    auf: [
++      { id: 'gsMess', typ: 'aktion', f: 'An der GS 1 am Messstutzen der Leitung 1.03 messen.', ok: () => hat(/^Handmessung GS 1 Leitung 1\.03: Unterdruck/), h: 'Regelarmatur der Leitung 1.03 anklicken.' },
++      { id: 'gsP', typ: 'zahl', f: 'Unterdruck an der Sammelstation', e: 'mbar', ref: () => bw().pGs, tol: 1.5, abs: true },
++      { id: 'gsV', typ: 'zahl', f: 'Stellung der Regelarmatur', e: '% offen', ref: () => G().br.ventil, tol: 2 },
++      { id: 'gsDp', typ: 'zahl', f: 'Druckverlust zwischen Sammelstation und Brunnenkopf (berechnen)', e: 'mbar', ref: () => bw().pGs - bw().pB, tol: 2, abs: true },
++      { id: 'gsZw', typ: 'wahl', f: 'Wozu dient die Regelarmatur je Brunnenleitung?', opt: ['Sie sperrt die Leitung bei Gewitter ab', 'Jeder Brunnen wird einzeln eingeregelt: so viel Unterdruck wie nötig, so wenig wie möglich', 'Sie regelt den Unterdruck an der Verdichterstation', 'Sie lässt Kondensat ab'], r: 1, h: 'Text an der Regelarmatur, Info 1 Kap. 2.' },
++      { id: 'hsGef', typ: 'aktion', f: 'Zum Hauptsammler gehen und das Gefälle prüfen.', ok: () => hat(/Hauptsammler Gefälle geprüft/), h: 'Schnellsprung „Hauptsammler“ oben im Panel.' },
++      { id: 'hsGefW', typ: 'zahl', f: 'Gemessenes Gefälle des Hauptsammlers zur Station', e: '%', ref: 1.5, tol: 0.1 },
++      { id: 'hsMin', typ: 'zahl', f: 'Welches Gefälle ist mindestens gefordert?', e: '%', ref: 1, tol: 0, h: 'Text am Hauptsammler, Info 5 Kap. 3.' },
++      { id: 'hsWarum', typ: 'wahl', f: 'Warum muss der Hauptsammler Gefälle zur Station haben?', opt: ['Damit das Gas schneller strömt', 'Damit Kondensat zum Abscheider abläuft und sich kein Wassersack bildet', 'Damit Regenwasser ablaufen kann', 'Wegen der Wärmedehnung'], r: 1, h: 'Info 5 Kap. 3.' },
++    ] },
++  { titel: 'Saugseite: vom Saugsammler bis vor V1', ort: [['kondensat', 'Kondensatabscheider']],
++    material: 'Info 2 Kap. 1 · Info 5 Kap. 1, 2 und 4 · Aufstellungsplan',
++    inst: ['gv_pi801', 'gv_k1', 'gv_pdi', 'gv_hs0', 'gv_pis0'],
++    auf: [
++      { id: 'pi801', typ: 'zahl', f: 'PI 801: Unterdruck am Saugsammler', e: 'mbar', ref: () => G().pn, tol: 2, abs: true },
++      { id: 'k1', typ: 'wahl', f: 'Kondensatabscheider K1: Was zeigt das Schauglas?', opt: ['Stand über MAX, Gurgeln im Abscheider', 'Stand normal, Sperrwasser im Siphon, Ablauf tropft', 'Abscheider leer, Luft blubbert ein', 'Kondensat schäumt'], r: 1 },
++      { id: 'pdi', typ: 'zahl', f: 'PDI 803: Differenzdruck an der Flammendurchschlagsicherung', e: 'mbar', ref: () => G().pdi, tol: 0.8 },
++      { id: 'hs811', typ: 'zahl', f: 'Stellung der Saugklappe HV 811', e: '% offen', ref: () => V(0).hs, tol: 2 },
++      { id: 'pi811', typ: 'zahl', f: 'PI 811: Unterdruck direkt vor V1', e: 'mbar', ref: () => V(0).pin, tol: 3, abs: true },
++      { id: 'dpS', typ: 'zahl', f: 'Druckverlust zwischen PI 801 und PI 811 (berechnen)', e: 'mbar', ref: () => V(0).pin - G().pn, tol: 2, abs: true },
++      { id: 'k1ab', typ: 'wahl', f: 'Warum darf K1 nicht bei laufender Absaugung abgelassen werden?', opt: ['Das Kondensat ist heiß', 'K1 steht unter Unterdruck – Luft würde in den Gasweg gesaugt', 'Der Füllstand würde falsch angezeigt', 'Das Kondensat darf nie abgelassen werden'], r: 1, h: 'Text am Kondensatabscheider, Info 5.' },
++      { id: 'fds', typ: 'wahl', f: 'Was zeigt ein stark steigender Differenzdruck an PDI 803?', opt: ['Der Flammenfilter setzt sich zu', 'Es brennt in der Leitung', 'Der Verdichter läuft schneller', 'Der Siphon ist leer'], r: 0, h: 'Text an PDI 803.' },
++    ] },
++  { titel: 'Verdichter V1', ort: [['verdichterInnen', 'Verdichter V1/V2']],
++    material: 'Info 2 Kap. 2 und 3 · Info 3 · Datenblatt DKG 300 Ex',
++    inst: ['gv_v0', 'gv_typ0', 'gv_oel0', 'gv_rs0', 'gv_mot0', 'gv_pid0', 'gv_ti0', 'gv_rk0', 'gv_hd0', 'gv_ent0', 'gv_sk0'],
++    auf: [
++      { id: 'typV', typ: 'zahl', f: 'Typenschild Gebläsestufe: Volumenstrom bei 3.600 1/min', e: 'm³/h', ref: 300, tol: 0 },
++      { id: 'typN', typ: 'zahl', f: 'Typenschild Motor: Bemessungsdrehzahl (bei 50 Hz)', e: '1/min', ref: 2915, tol: 0 },
++      { id: 'fu', typ: 'zahl', f: 'Aktuelle Frequenz des Frequenzumrichters von V1 (Vor-Ort-Steuerstelle)', e: 'Hz', ref: () => V(0).f, tol: 1 },
++      { id: 'tacho', typ: 'aktion', f: 'Drehzahl der Gebläsewelle mit dem Handtachometer messen.', ok: () => hat(/^V1 Drehzahl Gebläsewelle/), h: 'Gebläsestufe V1 anklicken.' },
++      { id: 'nb', typ: 'zahl', f: 'Gemessene Drehzahl der Gebläsewelle', e: '1/min', ref: () => V(0).nb, tol: 60 },
++      { id: 'nb55', typ: 'zahl', f: 'Welche Drehzahl der Gebläsewelle ist bei 55 Hz zu erwarten? (Motordrehzahl bei 55 Hz × Übersetzung 1,235)', e: '1/min', ref: PG.N_MOT * 55 / 50 * PG.I_RIEMEN, tol: 30, h: 'Motordrehzahl ändert sich proportional zur Frequenz; Übersetzung laut Datenblatt.' },
++      { id: 'hd812', typ: 'zahl', f: 'Stellung der Druckklappe HV 812', e: '% offen', ref: () => V(0).hd, tol: 2 },
++      { id: 'pi812', typ: 'zahl', f: 'PI 812: Druck nach V1', e: 'mbar', ref: () => V(0).pout, tol: 6 },
++      { id: 'dpV', typ: 'zahl', f: 'Druckerhöhung von V1 aus PI 811 und PI 812 (berechnen)', e: 'mbar', ref: () => V(0).pout + V(0).pin, tol: 8 },
++      { id: 'ti812', typ: 'zahl', f: 'TI 812: Druckgastemperatur', e: '°C', ref: () => V(0).td, tol: 3 },
++      { id: 'tl', typ: 'zahl', f: 'Lagertemperatur der Gebläsestufe (messen)', e: '°C', ref: () => V(0).tl, tol: 3 },
++      { id: 'schw', typ: 'zahl', f: 'Schwingschnelle der Gebläsestufe (messen)', e: 'mm/s', ref: () => V(0).v, tol: 0.4 },
++      { id: 'oel', typ: 'zahl', f: 'Ölstand im Schauglas laut Sichtprüfung', e: '%', ref: () => V(0).oel, tol: 3, h: 'Sichtprüfung an der Gebläsestufe.' },
++      { id: 'ex', typ: 'wahl', f: 'Passen Gebläse (II 2G … IIB T3) und Motor (II 2G … IIB T4) zum Ex-Zonenplan?', opt: ['Nein – gefordert ist IIA, IIB ist etwas anderes', 'Ja – 2G passt zu Zone 1, IIB deckt IIA ab, T3 und T4 erfüllen „mindestens T3“', 'Nein – der Motor müsste T3 haben', 'Nur das Gebläse passt'], r: 1, h: 'Info 8 Kap. 3.' },
++    ] },
++  { titel: 'Steuerung und Schaltanlage', ort: [['schaltanlage', 'Schaltanlage']],
++    material: 'Betriebsanleitung DKG 300 Ex Kap. 6 · Text an der Steuerung',
++    inst: ['gv_st'],
++    auf: [
++      { id: 'soll', typ: 'zahl', f: 'Sollwert des Unterdrucks PIC 801', e: 'mbar', ref: PG.SOLL, tol: 0, abs: true },
++      { id: 'wahl', typ: 'wahl', f: 'Wie stehen die Wahlschalter, und wer regelt?', opt: ['V1 HAND, V2 AUTO – V2 regelt', 'Beide AUTO – V1 führt und regelt, V2 ist Reserve', 'Beide HAND – keine Regelung', 'V1 AUTO, V2 0 – keine Reserve'], r: 1 },
++      { id: 'amp', typ: 'zahl', f: 'Motorstrom V1', e: 'A', ref: () => V(0).amp, tol: 0.6 },
++      { id: 'inenn', typ: 'zahl', f: 'Bemessungsstrom laut Typenschild des Motors', e: 'A', ref: PG.I_NENN, tol: 0.05, h: 'Typenschild am Motor V1 (Station 5).' },
++      { id: 'ms', typ: 'zahl', f: 'Einstellwert des Motorschutzschalters V1', e: 'A', ref: () => V(0).ms, tol: 0.05 },
++      { id: 'msOk', typ: 'wahl', f: 'Ist der Einstellwert richtig?', opt: ['Nein – er muss halb so groß sein wie der Bemessungsstrom', 'Ja – Einstellwert = Bemessungsstrom laut Typenschild', 'Nein – er muss dem aktuellen Motorstrom entsprechen', 'Das ist egal, der Kaltleiter schützt'], r: 1, h: 'Text an der Steuerung, Betriebsanleitung Kap. 6.' },
++      { id: 'res', typ: 'wahl', f: 'Was macht die Steuerung, wenn V1 in Störung geht?', opt: ['Die Absaugung steht, bis jemand V2 startet', 'V2 startet automatisch und übernimmt die Regelung', 'V1 startet nach 5 Minuten neu', 'Das BHKW übernimmt die Absaugung'], r: 1 },
++    ] },
++  { titel: 'Reserve V2 und sicheres Freischalten', ort: [['verdichterInnen', 'Verdichter V1/V2']],
++    material: 'Betriebsanleitung DKG 300 Ex Kap. 7 und 9 · Info 6 Kap. 2',
++    inst: ['gv_v1', 'gv_typ1', 'gv_oel1', 'gv_rs1', 'gv_mot1', 'gv_pis1', 'gv_pid1', 'gv_ti1', 'gv_rk1', 'gv_hs1', 'gv_hd1', 'gv_ent1', 'gv_sk1'],
++    auf: [
++      { id: 'hs821', typ: 'zahl', f: 'Stellung der Saugklappe HV 821 von V2', e: '% offen', ref: () => V(1).hs, tol: 2 },
++      { id: 'hd822', typ: 'zahl', f: 'Stellung der Druckklappe HV 822 von V2', e: '% offen', ref: () => V(1).hd, tol: 2 },
++      { id: 'resW', typ: 'wahl', f: 'Warum prüft man die Klappen der Reserve vor dem Umschalten?', opt: ['Wegen des Ölstands', 'Nach Wartungen kann eine Klappe zu sein – V2 liefe gegen das Sicherheitsventil und würde heiß', 'Damit V2 leiser läuft', 'Das ist nicht nötig, V2 prüft sich selbst'], r: 1, h: 'Betriebsanleitung 7.1 Schritt 1.' },
++      { id: 'um', typ: 'aktion', f: 'V1 am Wahlschalter auf 0 stellen – V2 übernimmt.', ok: () => V(0).wahl === '0' && V(1).run, h: 'Vor-Ort-Steuerstelle =+SK V1; danach PI 801 kontrollieren.' },
++      { id: 'frei', typ: 'aktion', f: 'V1 freischalten: Reparaturschalter 0, Vorhängeschloss, Einschaltversuch.', ok: () => !V(0).rep && V(0).schloss && hat(/V1 Einschaltversuch \(Wahlschalter HAND\): Antrieb läuft nicht an/), h: 'Betriebsanleitung 7.1 Schritte 3 und 4.' },
++      { id: 'rie', typ: 'aktion', f: 'Riemenschutz abnehmen und die Riemen begutachten.', ok: () => hat(/^V1 Riementrieb begutachtet/), h: 'Riementrieb V1.' },
++      { id: 'eind', typ: 'zahl', f: 'Eindrücktiefe der Keilriemen', e: 'mm', ref: 12, tol: 0.5 },
++      { id: 'eindOk', typ: 'wahl', f: 'Liegt die Eindrücktiefe im Sollbereich?', opt: ['Nein, Soll 0 bis 5 mm', 'Ja, Soll 10 bis 15 mm', 'Nein, Soll 20 bis 30 mm', 'Ja, jeder Wert unter 30 mm ist in Ordnung'], r: 1, h: 'Betriebsanleitung Kap. 9.' },
++      { id: 'iso', typ: 'aktion', f: 'Isolationswiderstand des Motors V1 messen.', ok: () => hat(/^V1 Isolationswiderstand/), h: 'Motor V1 – nur freigeschaltet und gesichert.' },
++      { id: 'isoW', typ: 'zahl', f: 'Gemessener Isolationswiderstand', e: 'MΩ', ref: () => V(0).iso, tol: 1 },
++      { id: 'wieder', typ: 'aktion', f: 'V1 wieder in Betrieb nehmen (Betriebsanleitung 7.2): Riemenschutz an, Schloss ab, Reparaturschalter EIN, Wahlschalter AUTO.', ok: () => V(0).wahl === 'auto' && V(0).rep && !V(0).schloss && !V(0).schutzAb, h: 'Betriebsanleitung 7.2.' },
++    ] },
++  { titel: 'Gasanalyse und Verwertung', ort: [['verdichter', 'Eingang (Gasanalyse innen)'], ['fackel', 'Fackel / BHKW']],
++    material: 'Info 4 · Info 1 Kap. 1 · Leitwarte',
++    inst: ['gv_ga', 'gv_fk', 'gv_bh'],
++    auf: [
++      { id: 'ch4', typ: 'zahl', f: 'Gasanalyse QI 801: Methan', e: 'Vol.-%', ref: () => G().ch4, tol: 1 },
++      { id: 'o2', typ: 'zahl', f: 'Gasanalyse QI 802: Sauerstoff', e: 'Vol.-%', ref: () => G().o2, tol: 0.3 },
++      { id: 'o2ab', typ: 'zahl', f: 'Ab welchem O₂-Gehalt wird die Gasförderung abgeschaltet?', e: 'Vol.-%', ref: 6, tol: 0, h: 'Ex-Zonenplan (Station 1), Info 4.' },
++      { id: 'fi801', typ: 'zahl', f: 'FI 801: Gasmenge (Leitwarte)', e: 'Nm³/h', ref: () => G().q, tol: 8 },
++      { id: 'pel', typ: 'zahl', f: 'BHKW G 901: elektrische Leistung', e: 'kW', ref: () => G().pel, tol: 10 },
++      { id: 'qf', typ: 'zahl', f: 'Fackel F 902: Gasmenge', e: 'Nm³/h', ref: () => G().qFackel, tol: 8 },
++      { id: 'bhO2', typ: 'zahl', f: 'Bis zu welchem O₂-Gehalt darf das BHKW starten?', e: 'Vol.-%', ref: 2.5, tol: 0, h: 'Text am Bedienfeld des BHKW.' },
++      { id: 'fk', typ: 'wahl', f: 'Wozu dient die Fackel?', opt: ['Sie heizt das BHKW vor', 'Sie verbrennt das Gas, das das BHKW nicht abnehmen kann', 'Sie zeigt an, dass die Anlage läuft', 'Sie trocknet das Gas'], r: 1 },
++    ] },
++];
++
++// Orte der Schnellsprünge → erste Station, an der sie vorkommen
++const WALK_ST = {}; ST.forEach((s, n) => s.ort.forEach(([k]) => { if (WALK_ST[k] == null) WALK_ST[k] = n; }));
++const INST_ST = {}; ST.forEach((s, n) => s.inst.forEach((id) => { INST_ST[id] = n; }));
++
++// ---------------------------------------------------------------- Fortschritt und Codes
++const norm = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
++const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
++export function stationsCode(name, n) {
++  let h = 2166136261; for (const c of `${norm(name)}|${n}|aez-gv-begehung`) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
++  let s = ''; for (let k = 0; k < 4; k++) { s += ALPH[h % 32]; h = Math.floor(h / 32); }
++  return `S${n}-${s}`;
++}
++/** Code prüfen: liefert die Zahl abgeschlossener Stationen (1–8) oder 0 */
++export function codePruefen(name, code) {
++  const c = String(code || '').trim().toUpperCase().replace(/\s/g, ''), m = /^S(\d)-?([A-Z0-9]{4})$/.exec(c);
++  if (!m || !norm(name)) return 0;
++  const n = +m[1]; return n >= 1 && n <= ST.length && stationsCode(name, n) === `S${n}-${m[2]}` ? n : 0;
++}
++export function laden() { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } }
++function speichern(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* privat */ } }
++export function begehungFertig() { const s = laden(); return !!(s && s.st >= ST.length); }
++export function freischalten(name, n) {
++  const alt = laden(), s = alt && norm(alt.name) === norm(name) ? alt : { name: String(name).trim(), st: 0, antw: {}, fehl: {} };
++  s.st = Math.max(s.st, n); speichern(s); return s;
++}
++
++const zahl = (t) => { const v = parseFloat(String(t).trim().replace(/[−–]/g, '-').replace(/\s/g, '').replace(/\.(?=\d{3}\b)/g, '').replace(',', '.')); return isFinite(v) ? v : null; };
++const fmt = (v) => (Math.abs(v) >= 100 ? f0(v) : f1(v));
++
++// ---------------------------------------------------------------- Oberfläche
++export function initStationen({ ui, walk }) {
++  let S = laden(), offen = true;
++  const box = document.createElement('div'); box.id = 'stPanel'; document.body.appendChild(box);
++  const start = document.createElement('div'); start.className = 'ov'; start.id = 'stStart'; document.body.appendChild(start); ui.overlays.push('stStart');
++
++  // Schnellsprünge zu späteren Stationen sperren
++  const orig = $('walkSt').onclick;
++  $('walkSt').onclick = (e) => {
++    const k = e.target.dataset && e.target.dataset.k;
++    if (sim.modus === 'begehung' && k && WALK_ST[k] != null && WALK_ST[k] > S.st) { ui.toast(sperrText()); return; }
++    orig(e);
++  };
++  const sperrText = () => `Gehen Sie erst zu Station ${S.st + 1} („${ST[S.st].titel}“) und bearbeiten Sie die Aufgaben dort.`;
++
++  function zugang(id) {
++    if (sim.modus !== 'begehung' || !S || S.st >= ST.length) return null;
++    const n = INST_ST[id]; return n != null && n > S.st ? sperrText() : null;
++  }
++
++  function startDialog() {
++    S = laden();
++    const weiter = S && S.name ? `<p>Gespeicherter Stand: <b>${esc(S.name)}</b> – ${S.st >= ST.length ? 'Begehung abgeschlossen' : `weiter mit Station ${S.st + 1} von ${ST.length}`}.</p>
++      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn on" id="stWeiter">${S.st >= ST.length ? 'Ergebnis ansehen' : 'Weiter'}</button><button class="btn" id="stNeu">Neue Gruppe beginnen</button></div><hr>` : '';
++    start.innerHTML = `<div class="card"><div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><h2>Begehung der Gasverdichterstation</h2>
++      <div class="sub">Stationenlernen: ${ST.length} Stationen in fester Reihenfolge entlang des Gaswegs. An jeder Station Werte ablesen, messen und mit Infoblatt, Datenblatt oder Betriebsanleitung beantworten. Die nächste Station wird frei, wenn alle Aufgaben richtig sind.</div></div><button class="btn" id="stX" aria-label="Schließen">×</button></div>
++      ${weiter}
++      <label for="stName">Gruppe (Namen)</label><input id="stName" autocomplete="off" placeholder="z. B. Gruppe 3: Ali, Lena, Tim" value="${S && !weiter ? esc(S.name) : ''}">
++      <label for="stCode">Code der letzten abgeschlossenen Station (nur beim Wechsel an einen anderen Rechner)</label><input id="stCode" autocomplete="off" placeholder="z. B. S3-K7QF">
++      <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn on" id="stLos">Begehung starten</button></div></div>`;
++    start.style.display = 'flex';
++    $('stX').onclick = () => { start.style.display = 'none'; };
++    if (weiter) { $('stWeiter').onclick = () => { start.style.display = 'none'; los(); }; $('stNeu').onclick = () => { $('stName').focus(); ui.toast('Namen der neuen Gruppe eingeben und „Begehung starten“.'); }; }
++    $('stLos').onclick = () => {
++      const name = $('stName').value.trim(), code = $('stCode').value.trim();
++      if (!name) return ui.toast('Bitte den Gruppennamen eingeben.');
++      if (code) { const n = codePruefen(name, code); if (!n) return ui.toast('Der Code passt nicht zu diesem Gruppennamen. Namen genau so schreiben wie beim ersten Mal.'); S = freischalten(name, n); }
++      else { S = { name, st: 0, antw: {}, fehl: {} }; speichern(S); }
++      start.style.display = 'none'; los();
++    };
++  }
++
++  function los() {
++    sim.modus = 'begehung';
++    startSzenario({ gas: null, gasOpt: { gwgDefekt: true }, speed: 5, titel: `Begehung (Stationenlernen) · ${S.name}` });
++    sim.modus = 'begehung';
++    if (S.st >= 1) { const g = G(); Object.assign(g.gwg, { nr: 2, sicht: true, test: true, aussortiert: true }); g.gaswarn = true; g.angemeldet = true; logA('Fortsetzung: Gaswarngerät Nr. 2 geprüft und angelegt, bei der Leitwarte angemeldet (Station 1 bereits abgeschlossen)', 'sys'); }
++    logA(`Begehung ${S.name}: Station ${Math.min(S.st + 1, ST.length)} von ${ST.length}`, 'sys');
++    document.body.classList.add('mission'); $('misBar').style.display = 'flex'; $('misName').textContent = 'Begehung';
++    $('bBefund').style.display = 'none'; $('misTime').textContent = '';
++    offen = true; render();
++    walk.enter(S.st < ST.length ? ST[S.st].ort[0][0] : 'verdichter');
++  }
++
++  function ende() {
++    if (sim.modus !== 'begehung') return;
++    sim.modus = 'frei'; box.style.display = 'none'; $('misBar').style.display = 'none'; document.body.classList.remove('mission');
++    ui.toast(S && S.st < ST.length ? `Begehung unterbrochen – der Stand ist gespeichert (weiter mit Station ${S.st + 1}).` : 'Begehung beendet.');
++  }
++
++  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
++
++  function render() {
++    box.style.display = 'block';
++    if (S.st >= ST.length) return renderFertig();
++    const st = ST[S.st], n = S.st;
++    box.innerHTML = `<div class="stH"><b>Station ${n + 1}/${ST.length} · ${st.titel}</b><button class="btn" id="stMin" title="Ein- und ausklappen">${offen ? '–' : '+'}</button></div>
++      <div class="stBody" style="display:${offen ? '' : 'none'}">
++      <div class="stOrt">${st.ort.map(([k, t]) => `<button class="btn" data-go="${k}">📍 ${t}</button>`).join('')}</div>
++      <div class="stMat">📘 ${st.material}</div>
++      <ol class="stAuf">${st.auf.map((a) => aufgabe(a)).join('')}</ol>
++      <div class="stBtns"><button class="btn on" id="stPruef">Antworten prüfen</button><span class="stFort">${fortschritt()}</span></div>
++      <div id="stMsg"></div></div>`;
++    $('stMin').onclick = () => { offen = !offen; render(); };
++    box.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => walk.enter(b.dataset.go); });
++    box.querySelectorAll('[data-a]').forEach((el) => {
++      const ev = el.tagName === 'SELECT' ? 'change' : 'input';
++      el.addEventListener(ev, () => { (S.antw[el.dataset.a] = S.antw[el.dataset.a] || {}).w = el.value; S.antw[el.dataset.a].ok = null; speichern(S); });
++    });
++    $('stPruef').onclick = pruefen;
++    aktionen();
++  }
++  const fortschritt = () => { const st = ST[S.st], ok = st.auf.filter((a) => S.antw[a.id] && S.antw[a.id].ok).length; return `${ok} von ${st.auf.length} richtig`; };
++
++  function aufgabe(a) {
++    const r = S.antw[a.id] || {}, cls = r.ok === true ? 'ok' : r.ok === false ? 'no' : '', hilfe = (S.fehl[a.id] || 0) >= 2 && a.h && r.ok !== true ? `<div class="stHilfe">💡 ${a.h}</div>` : '';
++    if (a.typ === 'aktion') return `<li class="${cls}" data-akt="${a.id}"><span class="stChk">${r.erledigt || a.ok() ? '✓' : '☐'}</span> ${a.f}${hilfe}</li>`;
++    if (a.typ === 'wahl') return `<li class="${cls}">${a.f}<select data-a="${a.id}"><option value="">– auswählen –</option>${a.opt.map((o, k) => `<option value="${k}"${String(r.w) === String(k) ? ' selected' : ''}>${o}</option>`).join('')}</select>${hilfe}</li>`;
++    return `<li class="${cls}">${a.f}<span class="stIn"><input data-a="${a.id}" inputmode="decimal" autocomplete="off" value="${r.w != null ? esc(r.w) : ''}"> ${a.e || ''}</span>${hilfe}</li>`;
++  }
++  // Status der Handlungsaufgaben live nachführen (ohne die Eingabefelder neu aufzubauen)
++  function aktionen() {
++    if (sim.modus !== 'begehung' || S.st >= ST.length) return;
++    let neu = false;
++    for (const a of ST[S.st].auf) if (a.typ === 'aktion') {
++      const r = (S.antw[a.id] = S.antw[a.id] || {});
++      if (!r.erledigt && a.ok()) { r.erledigt = true; neu = true; }          // einmal erledigt bleibt erledigt (z. B. V1 wieder in Betrieb)
++      const li = box.querySelector(`[data-akt="${a.id}"] .stChk`); if (li) li.textContent = r.erledigt ? '✓' : '☐';
++    }
++    if (neu) speichern(S);
++  }
++  sim.listeners.add(aktionen); setInterval(aktionen, 1000);
++
++  function pruefen() {
++    const st = ST[S.st]; let alle = true;
++    for (const a of st.auf) {
++      const r = (S.antw[a.id] = S.antw[a.id] || {});
++      let ok;
++      if (a.typ === 'aktion') { ok = !!(r.erledigt || a.ok()); r.w = ok ? 'erledigt' : ''; }
++      else if (a.typ === 'wahl') ok = r.w !== '' && r.w != null && +r.w === a.r;
++      else {
++        const v = zahl(r.w ?? ''), ref = typeof a.ref === 'function' ? a.ref() : a.ref;
++        ok = v != null && Math.abs((a.abs ? Math.abs(v) : v) - (a.abs ? Math.abs(ref) : ref)) <= a.tol + 1e-9;
++        if (ok) r.ref = ref;
++      }
++      if (!ok) S.fehl[a.id] = (S.fehl[a.id] || 0) + (r.w || a.typ === 'aktion' ? 1 : 0);
++      r.ok = ok; if (!ok) alle = false;
++    }
++    speichern(S);
++    if (!alle) { render(); $('stMsg').innerHTML = '<div class="stNo">Noch nicht alles richtig. Rot markierte Aufgaben prüfen – nach zwei Fehlversuchen erscheint ein Tipp.</div>'; return; }
++    const n = S.st + 1, code = stationsCode(S.name, n);
++    logA(`Begehung: Station ${n} „${st.titel}“ abgeschlossen (Code ${code})`, 'meldung');
++    S.st = n; speichern(S);
++    if (n >= ST.length) { render(); return; }
++    box.innerHTML = `<div class="stH"><b>Station ${n} abgeschlossen ✓</b></div><div class="stBody">
++      <p>Code dieser Station: <b class="stCode">${code}</b><br><span class="stKlein">Notieren – damit geht es an einem anderen Rechner weiter.</span></p>
++      <p>Nächste Station: <b>${ST[n].titel}</b></p>
++      <div class="stBtns"><button class="btn on" id="stNext">Weiter zu Station ${n + 1}</button></div></div>`;
++    $('stNext').onclick = () => { render(); walk.enter(ST[n].ort[0][0]); };
++  }
++
++  function renderFertig() {
++    const code = stationsCode(S.name, ST.length);
++    box.innerHTML = `<div class="stH"><b>Begehung abgeschlossen ✓</b><button class="btn" id="stMin">${offen ? '–' : '+'}</button></div>
++      <div class="stBody" style="display:${offen ? '' : 'none'}"><p>Gruppe <b>${esc(S.name)}</b> hat alle ${ST.length} Stationen bearbeitet.</p>
++      <p>Freischaltcode für die Missionen: <b class="stCode">${code}</b><br><span class="stKlein">Auf diesem Rechner sind die Missionen jetzt freigeschaltet. An einem anderen Rechner: Gruppenname und Code unter „Missionen“ eingeben.</span></p>
++      <div class="stBtns"><button class="btn on" id="stPDF">⬇ Begehungsprotokoll als PDF</button><button class="btn" id="stMis">🎯 Zu den Missionen</button></div></div>`;
++    $('stMin').onclick = () => { offen = !offen; render(); };
++    $('stPDF').onclick = protokollPDF;
++    $('stMis').onclick = () => { ende(); $('bMis').click(); };
++  }
++
++  // ---------------------------------------------------------------- Begehungsprotokoll (PDF)
++  let jsLaden;
++  const ladeJsPDF = () => (jsLaden = jsLaden || new Promise((ok, fail) => {
++    if (window.jspdf) return ok(window.jspdf);
++    const s = document.createElement('script'); s.src = new URL('../vendor/jspdf.umd.min.js', import.meta.url).href;
++    s.onload = () => ok(window.jspdf); s.onerror = () => fail(new Error('jsPDF konnte nicht geladen werden')); document.head.appendChild(s);
++  }));
++  async function protokollPDF() {
++    const b = $('stPDF'); b.disabled = true; b.textContent = 'PDF wird erstellt …';
++    try {
++      const { jsPDF } = await ladeJsPDF(), d = new jsPDF({ unit: 'mm', format: 'a4' });
++      const rein = (t) => String(t).replace(/₂/g, '2').replace(/₄/g, '4').replace(/−/g, '-').replace(/[„“]/g, '"').replace(/Ω/g, 'Ohm').replace(/…/g, '...');
++      let y = 18;
++      const neu = (h) => { if (y + h > 285) { d.addPage(); y = 18; } };
++      d.setFont('helvetica', 'bold'); d.setFontSize(15); d.text('Begehungsprotokoll Gasverdichterstation', 15, y); y += 7;
++      d.setFont('helvetica', 'normal'); d.setFontSize(10); d.text(rein(`Gruppe: ${S.name} · ${new Date().toLocaleDateString('de-DE')} · Freischaltcode ${stationsCode(S.name, ST.length)}`), 15, y); y += 8;
++      ST.forEach((st, n) => {
++        neu(14); d.setFont('helvetica', 'bold'); d.setFontSize(11.5); d.text(rein(`Station ${n + 1}: ${st.titel}`), 15, y); y += 5;
++        d.setFont('helvetica', 'italic'); d.setFontSize(8.5); d.text(rein(`Material: ${st.material}`), 15, y); y += 5;
++        d.setFont('helvetica', 'normal'); d.setFontSize(9.5);
++        for (const a of st.auf) {
++          const r = S.antw[a.id] || {};
++          const ant = a.typ === 'aktion' ? (r.ok ? 'erledigt' : '–') : a.typ === 'wahl' ? (r.w !== '' && r.w != null ? a.opt[+r.w] : '–') : (r.w ? `${r.w} ${a.e || ''}` : '–');
++          const fz = d.splitTextToSize(rein(a.f), 112), az = d.splitTextToSize(rein(ant), 62), h = Math.max(fz.length, az.length) * 4.2 + 1.5;
++          neu(h); d.text(fz, 15, y); d.text(az, 132, y); y += h;
++        }
++        y += 3;
++      });
++      const name = `Begehungsprotokoll_${S.name.replace(/[^\wäöüÄÖÜß-]+/g, '_').slice(0, 40)}.pdf`;
++      d.save(name); ui.toast(`Gespeichert: ${name}`);
++    } catch (err) { ui.toast(`PDF konnte nicht erstellt werden: ${err.message}`); }
++    finally { b.disabled = false; b.textContent = '⬇ Begehungsprotokoll als PDF'; }
++  }
++
++  const toggle = () => { offen = !offen; render(); };
++  return { start: startDialog, ende, zugang, toggle, aktiv: () => sim.modus === 'begehung' };
++}
+-- 
+2.43.0
+
