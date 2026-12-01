@@ -90,7 +90,7 @@ export function initAnlageUI() {
       ${row('G 901', 'BHKW (Deponiegas)', G.bhkw === 'betrieb' ? `Betrieb ${f0(G.pel)} kW` : 'Aus', '', G.bhkw !== 'betrieb' ? 'w' : '')}
       ${row('F 902', 'Hochtemperaturfackel', G.fackel ? `Ein ${f0(G.qFackel)} Nm³/h` : 'Aus', '')}
     </table>
-    <div class="cnt">Seit Start: abgesaugt ${f0(G.vGas)} Nm³ · Energie Verdichter ${f1(G.eKwh)} kWh${G.vDiffus > 0 ? ` · <span class="a">diffus entwichen ≈ ${f0(G.vDiffus)} Nm³</span>` : ''}${G.bestellungen.length ? ` · Bestellungen: ${G.bestellungen.length}` : ''}</div>`;
+    <div class="cnt">Seit Start: abgesaugt ${f0(G.vGas)} Nm³ · Energie Gebläse ${f1(G.eKwh)} kWh${G.vDiffus > 0 ? ` · <span class="a">diffus entwichen ≈ ${f0(G.vDiffus)} Nm³</span>` : ''}${G.bestellungen.length ? ` · Bestellungen: ${G.bestellungen.length}` : ''}</div>`;
     $('gasAl').innerHTML = alarmList(Object.values(G.alarme));
     drawTrend($('trendG'), G.hist, G.t, 3, [['pn', '#ffd32a', (v) => v / 60 * 100], ['q', '#00d2d3', (v) => v / 3], ['o2', '#ff7675', (v) => v * 10], ['td1', '#fd79a8', (v) => v], ['td2', '#a29bfe', (v) => v], ['f1', '#74b9ff', (v) => (v - 20) / 40 * 100]]);
   }
