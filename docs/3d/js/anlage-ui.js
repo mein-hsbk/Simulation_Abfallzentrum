@@ -25,7 +25,7 @@ export function initAnlageUI() {
     const dw = it.detailW || 512; dcv.width = dw; dcv.height = Math.round(dw * (it.detailAspect || (it.detail ? 0.75 : (it.aspect || 1))));
     (it.detail || it.draw)(detail.ctx, dcv.width, dcv.height);
     renderActions(); $('detail').style.display = 'flex';
-    if (!lastInspect[id] || performance.now() - lastInspect[id] > 30000) logA(`angesehen: ${it.tag} (${it.name})`, 'blick');
+    if (!it.nolog && (!lastInspect[id] || performance.now() - lastInspect[id] > 30000)) logA(`angesehen: ${it.tag} (${it.name})`, 'blick');
     lastInspect[id] = performance.now();
   };
   function renderActions() {

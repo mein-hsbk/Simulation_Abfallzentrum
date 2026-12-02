@@ -95,6 +95,12 @@
   #pls,#log,.card,.mis,#misBar{box-sizing:border-box}
   body.mission #pls{top:calc(env(safe-area-inset-top) + 92px);max-height:calc(100% - 200px)}
   #plsTabs{display:flex;gap:4px;flex:1;margin:0 8px}#plsTabs .btn{font-size:12px;padding:5px 8px}
+  #kaffee{position:sticky;bottom:0;margin:6px 0 -4px auto;width:30px;height:30px;cursor:pointer;opacity:.55;transition:opacity .2s}
+  #kaffee:hover{opacity:.9}
+  #kaffee .dampf{animation:kfD 2.4s ease-in-out infinite}
+  #kaffee.leer .dampf{display:none}
+  @keyframes kfD{0%,100%{opacity:.2;transform:translateY(1px)}50%{opacity:.8;transform:translateY(-1px)}}
+  #kfBlase{position:absolute;right:34px;bottom:4px;white-space:nowrap;background:#2d3436;border:1px solid #fdcb6e;color:#ffeaa7;font:12px Arial;padding:4px 8px;border-radius:8px;display:none}
   #pls td.v.hd{color:#b2bec3;font-family:Arial;font-size:11px}
   .fp{border:1px solid #2d4a7a;border-radius:8px;padding:6px 8px;margin:8px 0;background:#0b1424}
   .fph{display:flex;align-items:center;gap:8px;font-size:12.5px}.fph b{font-family:monospace;color:#74b9ff}
@@ -206,6 +212,7 @@
   <canvas id="trendG"></canvas>
   <div class="leg">Trend 3 h, Skala 0–100 %:<i style="background:#ffd32a"></i>PI 801 (0–60 mbar)<i style="background:#00d2d3"></i>FI 801 (0–300 Nm³/h)<i style="background:#ff7675"></i>O₂ (0–10 %)<i style="background:#fd79a8"></i>TI 812 (°C)<i style="background:#a29bfe"></i>TI 822<i style="background:#74b9ff"></i>FU V1 (20–60 Hz)</div>
   <div id="gasAl"></div>
+  <div id="kaffee" title="Kaffee"><svg viewBox="0 0 40 40" width="30" height="30"><g class="dampf" fill="none" stroke="#b2bec3" stroke-width="1.6" stroke-linecap="round"><path d="M14 9c-2-3 2-4 0-7"/><path d="M20 9c-2-3 2-4 0-7"/></g><path d="M29 18h3a4 4 0 0 1 0 8h-3" fill="none" stroke="#dfe6e9" stroke-width="2.4"/><clipPath id="kfClip"><path d="M8 12h21v17a5 5 0 0 1-5 5H13a5 5 0 0 1-5-5z"/></clipPath><rect id="kfStand" x="8" y="14" width="21" height="20" fill="#6d4c2f" clip-path="url(#kfClip)"/><path d="M8 12h21v17a5 5 0 0 1-5 5H13a5 5 0 0 1-5-5z" fill="none" stroke="#dfe6e9" stroke-width="2.2"/><text x="18.5" y="27" font-size="6" fill="#dfe6e9" text-anchor="middle" font-family="Arial" font-weight="bold">AEZ</text></svg><span id="kfBlase"></span></div>
 </div>
 <div id="log"><div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><b style="flex:1">Protokoll</b><button class="btn" id="logCopy">Kopieren</button><button class="btn" id="logClose">×</button></div><div id="logBody"></div></div>
 <div class="ov" id="detail"><div class="card">
@@ -295,6 +302,7 @@ import { instMeshes, insts, updateInstruments } from './js/instrumente.js';
 import { createWalk } from './js/begehung.js';
 import { simTick, sim, logA } from './js/anlage-sim.js';
 import { initFreigabe } from './js/freigabe.js';
+import { buildEaster } from './js/easter.js';
 
 // ------------------------------------------------------------------ Renderer / Szene
 const canvas = document.getElementById('c');
@@ -993,6 +1001,20 @@ const fui = initAnlageUI();
 const gvs = buildGasstation(scene, { box, M, std }, INT, { toast: (m) => fui.toast(m), getCam: () => camera.position, ground: (x, z) => H(x, z), gsVentil: () => GS_VENTIL,
   querschnitt: () => { logA('Querschnitt Deponie angesehen', 'blick'); qs.open(); }, goTo: (k) => walk.goTo(k), freigabe: () => frg.open(), openDetail: (id) => fui.openDetail(id),
   anmeldePruefung: () => (fui.anmeldePruefung ? fui.anmeldePruefung() : null) });
+// Kaffeetasse in der Leitwarte: jeder Klick ein Schluck
+{
+  const el = document.getElementById('kaffee'), st = document.getElementById('kfStand'), bl = document.getElementById('kfBlase');
+  let pegel = 4, blT = null;
+  const zeig = () => { const h = pegel * 4.6; st.setAttribute('y', 34 - h); st.setAttribute('height', h); el.classList.toggle('leer', pegel === 0); };
+  const blase = (t, ms = 3500) => { bl.textContent = t; bl.style.display = 'block'; clearTimeout(blT); blT = setTimeout(() => { bl.style.display = 'none'; }, ms); };
+  el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (pegel > 0) { pegel--; zeig(); if (pegel === 0) blase('LSL Kaffee ausgelöst – Nachschub anfordern'); return; }
+    blase('Nachschub angefordert … ☕', 1800); setTimeout(() => { pegel = 4; zeig(); }, 1800);
+  });
+  zeig();
+}
+const egg = buildEaster(scene, { box, M, std }, { ground: (x, z) => H(x, z) });
 const qs = initQuerschnitt(fui);
 const frg = initFreigabe(fui);
 initBestellung(fui);
@@ -1142,6 +1164,11 @@ function select(id, doFly, keepInterior) {
     flyTo(tgt, tgt.clone().addScaledVector(dir, d));
   }
 }
+function zeigeInfo(c) {   // Info-Karte ohne Komponente (Möwe)
+  for (const k in comps) comps[k].el.classList.remove('sel'); marker.visible = false;
+  infoBody.innerHTML = `<h2>${c.name}</h2><div class="kks">${c.kks}</div><p>${c.text}</p><table>${c.rows.map(r => `<tr><td class="k">${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>`;
+  info.style.display = 'block'; layout();
+}
 function deselect() { marker.visible = false; info.style.display = 'none'; for (const k in comps) comps[k].el.classList.remove('sel'); layout(); }
 function flyTo(target, pos, dur = 1.8) { fly = { t0: performance.now(), dur: dur * 1000, ft: controls.target.clone(), fp: camera.position.clone(), tt: target, tp: pos }; }
 const portrait = () => innerWidth / innerHeight < 0.8;
@@ -1172,6 +1199,7 @@ canvas.addEventListener('pointerup', e => {
   if (walk.active) return;
   if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
   ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+  if (!interiorOn && egg.pickMoewe(ray)) return zeigeInfo(egg.MOEWE_INFO);
   const h = (interiorOn && ray.intersectObjects(INT.pick, false)[0]) || ray.intersectObjects(pickables, false)[0];
   if (h) select(h.object.userData.comp, false, interiorOn && h.object.userData.comp === 'gv'); else deselect();
 });
@@ -1209,7 +1237,7 @@ const clock = new THREE.Clock(), pv = new THREE.Vector3(), tmp = { pos: new THRE
 let elapsed = 0;
 function tick() {
   const raw = clock.getDelta(), dt = Math.min(raw, 0.1); elapsed += dt;
-  simTick(raw); gvs.update(dt); updateInstruments(dt, camera, fui.detail); fui.update(dt);
+  simTick(raw); gvs.update(dt); egg.update(dt); updateInstruments(dt, camera, fui.detail); fui.update(dt);
   for (const sp of spinners) sp.obj.rotation.y += sp.w * dt;
   for (const t of turners) { t.s = (t.s ?? 0) + t.v * dt; const L = t.b - t.a, ph = t.s % (2 * L); t.obj.position.x = t.a + (ph < L ? ph : 2 * L - ph); }
   for (const c of comp) {
