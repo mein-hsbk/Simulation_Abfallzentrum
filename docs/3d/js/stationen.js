@@ -85,7 +85,7 @@ export const ST = [
     material: 'Stationsblatt 5 (Teil A) · Datenblatt DKG 300 Ex',
     inst: ['gv_v0', 'gv_typ0', 'gv_oel0', 'gv_rs0', 'gv_mot0', 'gv_pid0', 'gv_ti0', 'gv_rk0', 'gv_hd0', 'gv_ent0', 'gv_sk0'],
     auf: [
-      { id: 'typN', typ: 'zahl', f: 'Typenschild Motor: Bemessungsdrehzahl (bei 50 Hz)', e: '1/min', ref: 2915, tol: 0 },
+      { id: 'typN', typ: 'zahl', f: 'Typenschild des Motors (nicht des Gebläses): Bemessungsdrehzahl bei 50 Hz', e: '1/min', ref: 2915, tol: 0, h: 'Am Gasgebläse hängen zwei Schilder. Die 3.600 1/min auf dem Gebläse-Typenschild gelten für die Gebläsewelle – Motordrehzahl × Riemenübersetzung (2.915 × 1,235 ≈ 3.600). Gefragt ist das Motorschild.' },
       { id: 'fu', typ: 'zahl', f: 'Aktuelle Frequenz des Frequenzumrichters von V1 (Vor-Ort-Steuerstelle)', e: 'Hz', ref: () => V(0).f, tol: 1 },
       { id: 'tacho', typ: 'aktion', f: 'Drehzahl der Gebläsewelle mit dem Handtachometer messen.', ok: () => hat(/^V1 Drehzahl Gebläsewelle/), h: 'Gebläsestufe V1 anklicken.' },
       { id: 'nb', typ: 'zahl', f: 'Gemessene Drehzahl der Gebläsewelle', e: '1/min', ref: () => V(0).nb, tol: 60 },
