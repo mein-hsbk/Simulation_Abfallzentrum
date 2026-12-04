@@ -98,7 +98,7 @@ export const ST = [
       { id: 'schw', typ: 'zahl', f: 'Schwingschnelle der Gebläsestufe (messen)', e: 'mm/s', ref: () => V(0).v, tol: 0.4 },
       { id: 'oel', typ: 'zahl', f: 'Ölstand im Schauglas laut Sichtprüfung', e: '%', ref: () => V(0).oel, tol: 3, h: 'Sichtprüfung an der Gebläsestufe.' },
       { id: 'qn', typ: 'wahl', f: 'Wovon hängt der Volumenstrom eines Drehkolbengebläses fast nur ab?', opt: ['Vom Gegendruck', 'Von der Drehzahl', 'Von der Gaszusammensetzung', 'Von der Gastemperatur'], r: 1, h: 'Stationsblatt 5, Abschnitte 1 (Stärken) und 2.' },
-      { id: 'gruppe', typ: 'wahl', f: 'V1 erhöht den Druck um gut 120 mbar. Zu welcher Maschinengruppe gehört V1 damit?', opt: ['Ventilator (bis ca. 100 mbar)', 'Gebläse (ca. 0,1 bis 2 bar)', 'Kompressor (über 2 bar)', 'Pumpe'], r: 1, h: 'Stationsblatt 5, Abschnitt 3 (Tabelle).' },
+      { id: 'gruppe', typ: 'wahl', f: 'V1 erhöht den Druck um gut 120 mbar. Zu welcher Maschinengruppe gehört V1 damit?', opt: ['Ventilator (bis ca. 100 mbar)', 'Gebläse (ca. 0,1 bis 2 bar)', 'Verdichter (über 2 bar)', 'Pumpe'], r: 1, h: 'Stationsblatt 5, Abschnitt 3 (Tabelle).' },
       { id: 'ex', typ: 'wahl', f: 'Passen Gebläse (II 2G … IIB T3) und Motor (II 2G … IIB T4) zum Ex-Zonenplan?', opt: ['Nein – gefordert ist IIA, IIB ist etwas anderes', 'Ja – 2G passt zu Zone 1, IIB deckt IIA ab, T3 und T4 erfüllen „mindestens T3“', 'Nein – der Motor müsste T3 haben', 'Nur das Gebläse passt'], r: 1, h: 'Stationsblatt 5, Abschnitt 4 und Kasten „Die wichtigste Regel beim Ersatzteil“.' },
     ] },
   { titel: 'Steuerung und Schaltanlage', ort: [['schaltanlage', 'Schaltanlage']],
