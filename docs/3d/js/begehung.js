@@ -142,7 +142,7 @@ export function createWalk({ scene, camera, canvas, controls, fence, areas = [],
       if (joy) { fx += joy.dx / 60; fz -= joy.dy / 60; }
       const len = Math.hypot(fx, fz);
       if (len > 0.05) {
-        const v = (keys.ShiftLeft || keys.ShiftRight ? 5 : 2.4) * Math.min(1, len) * dt / len, sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
+        const v = (keys.ShiftLeft || keys.ShiftRight ? 5 : 2.4) * (W.tempo || 1) * Math.min(1, len) * dt / len, sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
         P.x += (fz * sy + fx * cy) * v; P.z += (-fz * cy + fx * sy) * v; collide();
       }
     }
