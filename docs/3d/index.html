@@ -95,7 +95,7 @@
   #pls,#log,.card,.mis,#misBar{box-sizing:border-box}
   body.mission #pls{top:calc(env(safe-area-inset-top) + 92px);max-height:calc(100% - 200px)}
   #plsTabs{display:flex;gap:4px;flex:1;margin:0 8px}#plsTabs .btn{font-size:12px;padding:5px 8px}
-  #kaffee{position:sticky;bottom:0;margin:6px 0 -4px auto;width:30px;height:30px;cursor:pointer;opacity:.55;transition:opacity .2s}
+  #kaffee{position:relative;margin:6px 0 0 auto;width:30px;height:30px;cursor:pointer;opacity:.55;transition:opacity .2s}
   #kaffee:hover{opacity:.9}
   #kaffee .dampf{animation:kfD 2.4s ease-in-out infinite}
   #kaffee.leer .dampf{display:none}
@@ -137,7 +137,7 @@
   .rpBtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;position:sticky;bottom:-14px;background:#16213e;padding:10px 0}
   .kz{font-size:13px;color:#ffeaa7;background:#0f3460;padding:8px 10px;border-radius:6px}
   /* Begehung als Stationenlernen, Befund */
-  #stPanel{position:fixed;left:8px;top:calc(env(safe-area-inset-top) + 92px);width:min(380px,calc(100% - 16px));max-height:calc(100% - 210px);overflow:auto;background:#0f1b30f5;border:1px solid #fdcb6e;border-radius:10px;padding:8px 10px;display:none;z-index:3;box-sizing:border-box;font-size:13px}
+  #stPanel{position:fixed;left:8px;top:calc(env(safe-area-inset-top) + 92px);width:min(380px,calc(100% - 16px));max-height:calc(100% - 250px);overflow:auto;background:#0f1b30f5;border:1px solid #fdcb6e;border-radius:10px;padding:8px 10px;display:none;z-index:3;box-sizing:border-box;font-size:13px}
   #stPanel .stH{display:flex;gap:8px;align-items:center;justify-content:space-between;color:#ffeaa7;font-size:13.5px}
   #stPanel .stH .btn{padding:2px 9px}
   #stPanel .stOrt{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}#stPanel .stOrt .btn{font-size:12px;padding:4px 8px}
@@ -170,8 +170,8 @@
   #bestInfo{font-size:12px;color:#74b9ff;margin-top:4px}
   #bestListe{margin-top:12px}
   #dAct .btn{white-space:normal;text-align:left}
-  #gwHud{display:none;position:fixed;top:58px;right:12px;z-index:5;background:#1b1b1b;border:3px solid #f39c12;border-radius:10px;padding:6px 10px;font:12px ui-monospace,Menlo,monospace;color:#7CFC9a;min-width:128px;pointer-events:none}
-  #gwHud b{display:block;color:#f39c12;font:bold 11px Arial;margin-bottom:2px}#gwHud span{display:block}
+  #gwHud{display:none;position:fixed;left:8px;bottom:calc(env(safe-area-inset-bottom) + 98px);z-index:5;background:#1b1b1b;border:2px solid #f39c12;border-radius:8px;padding:4px 10px;font:12px ui-monospace,Menlo,monospace;color:#7CFC9a;pointer-events:none;white-space:nowrap}
+  #gwHud b{color:#f39c12;font:bold 11px Arial;margin-right:8px}#gwHud span{margin-right:10px}
   #gwHud.alarm{border-color:#d63031;color:#ff7675;animation:gwbl .5s infinite alternate}@keyframes gwbl{to{background:#5a1010}}
   body.exam #bPlan{display:none}
   .qsCard{max-width:1180px !important;width:96vw}
@@ -1220,7 +1220,7 @@ bWalk.onclick = () => {
 const _enter = walk.enter, _exit = walk.exit;
 walk.enter = (k) => { stopAuto(); setInterior(false); deselect(); vehicles.forEach(v => v.obj.visible = false); _enter(k); walkBtn(true); };
 walk.exit = () => { _exit(); walkBtn(false); vehicles.forEach(v => v.obj.visible = traffic); layout(); };
-document.getElementById('bGw').onclick = () => (sim.G.gaswarn ? fui.toast('Das Gaswarngerät ist eingeschaltet – Anzeige oben rechts.') : fui.openDetail('gv_lade'));
+document.getElementById('bGw').onclick = () => (sim.G.gaswarn ? fui.openDetail('gv_lade') : fui.openDetail('gv_lade'));
 document.getElementById('bPlan').onclick = () => fui.openDetail('gv_plan');
 initMissionen({ ui: fui, walk, setExam: (on) => document.body.classList.toggle('exam', on) });
 

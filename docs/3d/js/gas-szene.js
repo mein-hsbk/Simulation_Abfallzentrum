@@ -3,7 +3,7 @@
 // (optional) abgesacktem Auflager, Fackel und BHKW. Geometrie der Verdichter: index.html (INT).
 import * as THREE from 'three';
 import { PG, GEB, MOT, RIEMEN, EXZONEN, vName, setWahl, setRep, setSchloss, einschaltversuch, setKlappe, setEnt, quittieren, setMotorschutz,
-  riemenschutz, nachspannen, oelNachfuellen, k1Ablassen, k1Spuelen, siphonAuffuellen, wsUnterbauen, gaswarngeraet, gwgSicht, gwgTest, gwgTausch, gwgMessFaktor, anmelden, n2Spuelen, gasfreiMessen, messung, BRUNNEN, brunnenWerte, setBrunnenVentil } from './gas-modell.js';
+  riemenschutz, nachspannen, oelNachfuellen, k1Ablassen, k1Spuelen, siphonAuffuellen, wsUnterbauen, gaswarngeraet, gwgSicht, gwgTest, gwgTausch, gwgAblegen, gwgMessFaktor, anmelden, n2Spuelen, gasfreiMessen, messung, BRUNNEN, brunnenWerte, setBrunnenVentil } from './gas-modell.js';
 import { insts } from './instrumente.js';
 import { sim, logA, eingriffGesperrt } from './anlage-sim.js';
 import { f1, f0, noise, gauge, lcd, lamp, plate, senses, makeInstFactory, umbrechen, passend } from './instrumente.js';
@@ -103,7 +103,7 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
       ctx.fillStyle = '#ecf0f1'; ctx.font = `${W * 0.055}px Arial`; ctx.fillText('Vor Betreten einschalten!', W / 2, Hc * 0.88);
     },
     detail: (ctx, W, Hc) => { const g = G(), gg = g.gwg; lcd(ctx, W, Hc, `Teststation · Gerät Nr. ${gg.nr}`, [`Sichtkontrolle: ${gg.sicht ? 'i. O.' : 'offen'}`, gg.test === null ? 'Anzeigetest: offen' : gg.test ? { t: 'Anzeigetest: BESTANDEN', c: '#55efc4' } : { t: 'Anzeigetest: NICHT BESTANDEN', c: '#ff7675' }, `Gerät: ${g.gaswarn ? 'eingeschaltet, angelegt' : 'in der Ladeschale'}`, `Funk: ${g.angemeldet ? 'bei Leitwarte angemeldet' : 'nicht angemeldet'}`], { lcdH: 0.6, fs: 0.06 }); },
-    actions: () => G().gaswarn ? [{ label: 'Gaswarngerät ist eingeschaltet und angelegt', fn: () => toast('Die Anzeige läuft oben rechts mit.') }] : [
+    actions: () => G().gaswarn ? [{ label: 'Gaswarngerät ausschalten und zurück in die Ladestation legen', fn: () => toast(gwgAblegen(G(), logA)) }] : [
       { label: `Sichtkontrolle Gerät Nr. ${G().gwg.nr} (Gehäuse, Sensoröffnungen, Akku, Prüfplakette)`, fn: () => toast(gwgSicht(G(), logA)) },
       { label: 'Anzeigetest mit Prüfgas in der Teststation', fn: () => toast(gwgTest(G(), logA)) },
       ...(G().gwg.nr === 1 ? [{ label: 'Gerät ins Sperrfach legen und nächstes Gerät nehmen', fn: () => toast(gwgTausch(G(), logA)) }] : []),
@@ -417,7 +417,7 @@ export function buildGasstation(scene, h, INT, hooks = {}) {
     const ch4 = innen ? g.gw * 1.4 * gwgMessFaktor(g) : 0, h2s = innen ? g.gw * 0.8 : 0, o2 = 20.9 - (innen ? g.gw * 0.02 : 0);
     const alarm = ch4 >= 10 || h2s >= 5;
     hud.className = alarm ? 'alarm' : '';
-    hud.innerHTML = `<b>Gaswarngerät</b><span>CH₄ ${f0(ch4)} % UEG</span><span>O₂ ${f1(o2)} %</span><span>H₂S ${f0(h2s)} ppm</span><span>CO 0 ppm</span>`;
+    hud.innerHTML = `<b>Gaswarngerät Nr. ${g.gwg.nr}</b><span>CH₄ ${f0(ch4)} % UEG</span><span>O₂ ${f1(o2)} %</span><span>H₂S ${f0(h2s)} ppm</span><span>CO 0 ppm</span>`;
     if (alarm && !hudAlarm) logA('Persönliches Gaswarngerät: ALARM – Bereich verlassen', 'alarm');
     hudAlarm = alarm;
   }
