@@ -383,11 +383,17 @@ export function gwgTausch(G, log) {
 }
 export function gwgMessFaktor(G) { return gwgDefekt(G) ? 0.58 : 1; }
 export function gaswarngeraet(G, log) {
-  if (G.gaswarn) return 'Das Gaswarngerät ist bereits eingeschaltet – Anzeige oben rechts.';
+  if (G.gaswarn) return 'Das Gaswarngerät ist bereits eingeschaltet – Anzeige unten links.';
   const g = G.gwg; G.gaswarn = true;
   const ohne = [!g.sicht && 'Sichtkontrolle', g.test !== true && 'Anzeigetest'].filter(Boolean);
   log(`Persönliches Gaswarngerät Nr. ${g.nr} eingeschaltet und mitgeführt${ohne.length ? ` – OHNE ${ohne.join(' und ')}${g.test === false ? ' (Gerät hatte den Anzeigetest nicht bestanden!)' : ''}` : ' (Sichtkontrolle und Anzeigetest i. O.)'}`);
-  return 'Gaswarngerät eingeschaltet und am Kragen befestigt: CH₄ 0 % UEG, O₂ 20,9 %, H₂S 0 ppm. Die Anzeige bleibt oben rechts eingeblendet.';
+  return 'Gaswarngerät eingeschaltet und am Kragen befestigt: CH₄ 0 % UEG, O₂ 20,9 %, H₂S 0 ppm. Die Anzeige bleibt unten links eingeblendet.';
+}
+export function gwgAblegen(G, log) {
+  if (!G.gaswarn) return 'Sie haben kein Gaswarngerät angelegt.';
+  G.gaswarn = false;
+  log(`Persönliches Gaswarngerät Nr. ${G.gwg.nr} ausgeschaltet und zurück in die Ladestation gelegt${G.angemeldet ? ' – noch bei der Leitwarte angemeldet, ohne Gaswarngerät nicht in den Ex-Bereich' : ''}`);
+  return `Gerät Nr. ${G.gwg.nr} ausgeschaltet und zurück in die Ladestation gelegt. Vor dem Betreten der Station wieder anlegen.`;
 }
 export function anmelden(G, an, log) {
   if (G.angemeldet === an) return an ? 'Sie sind bereits angemeldet.' : 'Sie sind nicht angemeldet.';
