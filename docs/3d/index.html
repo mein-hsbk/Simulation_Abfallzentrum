@@ -1014,7 +1014,7 @@ const gvs = buildGasstation(scene, { box, M, std }, INT, { toast: (m) => fui.toa
   });
   zeig();
 }
-const egg = buildEaster(scene, { box, M, std }, { ground: (x, z) => H(x, z) });
+const egg = buildEaster(scene, { box, M, std }, { ground: (x, z) => H(x, z), toast: (m) => fui.toast(m) });
 const qs = initQuerschnitt(fui);
 const frg = initFreigabe(fui);
 initBestellung(fui);
@@ -1210,6 +1210,7 @@ const walk = createWalk({ scene, camera, canvas, controls, fence: GV_ORT, areas:
   onInspect: (id, msg) => fui.openDetail(id, msg),
   onPickComp: () => null,
   isBlocked: () => fui.isBlocked() });
+egg.setWalk(walk);
 const bWalk = document.getElementById('bWalk');
 const walkBtn = (on) => { bWalk.classList.toggle('on', on); bWalk.innerHTML = on ? '⬆<span class="t"> Luftbild</span>' : '🚶<span class="t"> Begehen</span>'; };
 bWalk.onclick = () => {
