@@ -5,6 +5,7 @@ import { sim, startSzenario, logText, logA } from './anlage-sim.js';
 import { PG, KARTEN, VOR_ORT_BEHEBBAR, BEDARF, KATALOG, GEB, MOT, FREIGABE_PUNKTE } from './gas-modell.js';
 import { f0, f1 } from './instrumente.js';
 import { sammleBericht, renderBericht, berichtAlsPDF } from './bericht.js';
+import { initHilfe } from './hilfe.js';
 import { initStationen, begehungFertig, codePruefen, freischalten, laden, ST } from './stationen.js';
 import { initBefund } from './befund.js';
 
@@ -218,7 +219,8 @@ export const MISSIONEN = [
 export function initMissionen({ ui, walk, setExam }) {
   let aktiv = null, ctx = null, bericht = null;
   const stationen = initStationen({ ui, walk });
-  const reset = () => { aktiv = null; ui.diagnose = null; ctx = null; sim.modus = 'frei'; $('misBar').style.display = 'none'; document.body.classList.remove('mission'); setExam(false); ui.erklaer = true; };
+  let hilfeAus = () => {};
+  const reset = () => { hilfeAus(); aktiv = null; ui.diagnose = null; ctx = null; sim.modus = 'frei'; $('misBar').style.display = 'none'; document.body.classList.remove('mission'); setExam(false); ui.erklaer = true; };
   const befund = initBefund({ ui, onScheitern: () => { reset(); open(); }, onAbbruch: () => $('bEnde').click() });
   ui.zugang = (id) => stationen.zugang(id) || befund.zugang(id);
   ui.anmeldePruefung = befund.anmeldePruefung;
@@ -259,7 +261,7 @@ export function initMissionen({ ui, walk, setExam }) {
     startSzenario({ gas: m.gas || null, gasOpt: m.gasOpt || {}, speed: m.speed || +$('spSel').value, titel: `Mission „${m.titel}“${exam ? ' (Prüfungsmodus)' : ''}${erkunden ? ' (Erkundung)' : ''}` });
     sim.modus = !m.gas ? 'frei' : erkunden ? 'erkunden' : 'mission';
     ui.diagnose = false; befund.reset(); $('bBefund').style.display = m.gas ? '' : 'none';
-    aktiv = m; ctx = { t0: performance.now(), tSim0: sim.G.t, exam, werteStart: m.werte ? m.werte() : [] };
+    hilfeAus(); aktiv = m; ctx = { t0: performance.now(), tSim0: sim.G.t, exam, werteStart: m.werte ? m.werte() : [] };
     $('mis').style.display = 'none';
     $('briefT').textContent = m.titel; $('briefM').textContent = `${m.bereich} · ${m.dauer}`; $('briefA').textContent = m.auftragStart || m.auftrag;
     $('brief').style.display = 'flex'; $('misBar').style.display = 'flex'; document.body.classList.add('mission'); $('misName').textContent = m.titel;
@@ -267,16 +269,18 @@ export function initMissionen({ ui, walk, setExam }) {
   $('briefGo').onclick = () => { $('brief').style.display = 'none'; walk.enter(aktiv ? aktiv.start : 'verdichter'); if (aktiv) ui.showPLS(); };
   $('bAuftrag').onclick = () => { if (sim.modus === 'begehung') stationen.toggle(); else $('brief').style.display = 'flex'; };
 
+  const hilfe = initHilfe({ ui, logA, mission: () => aktiv, kontext: () => ctx }); hilfeAus = () => { hilfe.setBeendet(false); bericht = null; };
   $('bEnde').onclick = () => {
     if (sim.modus === 'begehung') { stationen.ende(); return; }
     if (!aktiv) return;
     if (sim.modus === 'erkunden') { logA(`Mission „${aktiv.titel}“ beendet (Erkundung)`, 'sys'); befund.scheitern(); return; }
-    if (!ctx.beendet) { logA(`Mission „${aktiv.titel}“ beendet`, 'sys'); ctx.beendet = true; }
-    bericht = sammleBericht(aktiv, ctx);
-    $('auswT').textContent = aktiv.titel;
-    $('ausw').style.display = 'flex';
-    renderBericht($('auswBody'), bericht);
+    if (ctx.beendet && bericht) { zeigeBericht(); return; }
+    hilfe.frageEnde(() => {
+      logA(`Mission „${aktiv.titel}“ beendet`, 'sys'); ctx.beendet = true; ctx.hilfeText = hilfe.nutzung();
+      bericht = sammleBericht(aktiv, ctx); hilfe.setBeendet(true); zeigeBericht();
+    });
   };
+  function zeigeBericht() { $('auswT').textContent = aktiv.titel; $('ausw').style.display = 'flex'; renderBericht($('auswBody'), bericht); }
   $('auswPDF').onclick = async () => {
     if (!bericht) return;
     bericht.name = $('auswName').value.trim();
