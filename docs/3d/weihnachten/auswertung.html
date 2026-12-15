@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bestenliste – Weihnachtschaos im AEZ</title>
+<link rel="icon" href="../../favicon-32x32.png">
+<style>
+  html,body{margin:0;min-height:100%;background:#0b1a33;font-family:Arial,Helvetica,sans-serif;color:#fff}
+  #schnee{position:fixed;inset:0;pointer-events:none;z-index:11}
+  main{position:relative;z-index:1;max-width:1250px;margin:0 auto;padding:18px 20px 60px}
+  h1{margin:0;font-size:34px;color:#ffeaa7}
+  h2{color:#ffeaa7;font-size:24px;margin:28px 0 10px}
+  .sub{color:#b2bec3;font-size:15px}
+  .btn{background:#0f3460;border:1px solid #2d4a7a;color:#fff;border-radius:8px;padding:9px 14px;font-size:15px;cursor:pointer;font-family:inherit;white-space:nowrap}
+  .btn:hover{filter:brightness(1.15)}
+  .btn.go{background:#00b894;border-color:#00b894;color:#0b1a2e;font-weight:bold}
+  .btn.gross{font-size:20px;padding:12px 22px}
+  .reihe{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .sp{flex:1}
+  #drop{margin-top:16px;border:3px dashed #2d4a7a;border-radius:14px;padding:22px;text-align:center;background:#16213ecc;transition:.15s}
+  #drop.ueber{border-color:#ffd54a;background:#2d4a7acc}
+  #drop b{font-size:20px}
+  textarea{width:100%;box-sizing:border-box;height:70px;background:#0f3460;color:#fff;border:1px solid #2d4a7a;border-radius:8px;font-size:12px;margin-top:6px}
+  select{font-size:15px;padding:8px;border-radius:8px;background:#0f3460;color:#fff;border:1px solid #2d4a7a}
+  table{border-collapse:collapse;width:100%;font-size:17px;background:#16213ecc;border-radius:12px;overflow:hidden}
+  th,td{padding:9px 10px;border-bottom:1px solid #0f3460;text-align:right}
+  th{background:#0f3460;color:#b2bec3;font-size:14px;font-weight:normal}
+  td.l,th.l{text-align:left}
+  td.gesamt{font-weight:bold;color:#ffd54a;font-size:20px}
+  td.top{color:#ffd54a;font-weight:bold}
+  td.rang{font-size:22px;width:44px;text-align:center}
+  tr.aus td{color:#8395a7}
+  td .x{background:none;border:none;color:#8395a7;cursor:pointer;font-size:16px}
+  .warn{color:#ffb142;cursor:help}
+  .ok{color:#55efc4}
+  #preise{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+  .preis{background:#16213ee6;border:2px solid #c0392b;border-radius:14px;padding:12px 14px}
+  .preis .i{font-size:36px}
+  .preis .t{font-size:18px;font-weight:bold;color:#ffeaa7;margin:2px 0}
+  .preis .n{font-size:20px}
+  .preis .w{font-size:13px;color:#b2bec3}
+  .leer{color:#8395a7;font-style:italic}
+  /* Siegerehrung */
+  #ehrung{position:fixed;inset:0;background:radial-gradient(circle at 50% 30%,#1d3b6a,#0b1a33 70%);z-index:10;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer;user-select:none}
+  #ehrung.an{display:flex}
+  #ehInhalt{position:relative;z-index:1;padding:20px;max-width:1100px}
+  .eh-kopf{font-size:28px;color:#b2bec3;letter-spacing:1px}
+  .eh-icon{font-size:130px;line-height:1.1;animation:hop .6s ease-out}
+  .eh-titel{font-size:54px;font-weight:bold;color:#ffeaa7;margin:8px 0}
+  .eh-name{font-size:76px;font-weight:bold;animation:auf .9s ease-out}
+  .eh-wert{font-size:30px;color:#55efc4;margin-top:8px}
+  .eh-trommel{font-size:42px;color:#b2bec3;animation:wackel .25s infinite alternate}
+  .podest{display:flex;align-items:flex-end;justify-content:center;gap:18px;margin-top:20px}
+  .podest div{width:250px;border-radius:12px 12px 0 0;padding:14px 8px;font-size:26px;font-weight:bold;display:flex;flex-direction:column;justify-content:flex-start;gap:6px}
+  .podest .p1{height:280px;background:#f9ca24;color:#3d2c00}.podest .p2{height:210px;background:#dfe6e9;color:#2d3436}.podest .p3{height:160px;background:#e17055;color:#2d1500}
+  .podest small{font-size:18px;font-weight:normal}
+  .eh-nav{position:fixed;bottom:14px;left:0;right:0;color:#8395a7;font-size:14px;z-index:1}
+  @keyframes hop{0%{transform:scale(.2) rotate(-20deg);opacity:0}70%{transform:scale(1.15)}100%{transform:none;opacity:1}}
+  @keyframes auf{0%{transform:translateY(40px);opacity:0}100%{transform:none;opacity:1}}
+  @keyframes wackel{to{transform:rotate(4deg) scale(1.05)}}
+  @media (prefers-reduced-motion:reduce){.eh-icon,.eh-name,.eh-trommel{animation:none}}
+</style>
+<script src="ergebnis.js"></script>
+</head>
+<body>
+<canvas id="schnee"></canvas>
+<main>
+  <div class="reihe">
+    <div><h1>🎄 Weihnachtschaos im AEZ</h1><div class="sub">Bestenliste und Auszeichnungen · Lehrerseite</div></div>
+    <span class="sp"></span>
+    <button class="btn go gross" id="bEhrung">🏆 Siegerehrung</button>
+  </div>
+
+  <div id="drop">
+    <b>Ergebnisdateien hierher ziehen</b><br>
+    <span class="sub">oder</span>
+    <label class="btn" style="display:inline-block;margin:8px">📂 Dateien auswählen<input type="file" id="datei" multiple accept=".json,application/json,.txt" style="display:none"></label>
+    <div class="sub">Mehrere Dateien auf einmal gehen. Lädt jemand mehrmals hoch, zählt die Datei mit den meisten Punkten.</div>
+    <details style="margin-top:10px;text-align:left"><summary class="sub" style="cursor:pointer">Ergebnis-Code einfügen (falls ein Download nicht geklappt hat)</summary>
+      <textarea id="code" placeholder="Code hier einfügen"></textarea>
+      <button class="btn" id="codeOk" style="margin-top:6px">Code übernehmen</button></details>
+    <div id="meldung" class="sub" style="margin-top:8px"></div>
+  </div>
+
+  <div class="reihe" style="margin-top:18px">
+    <h2 style="margin:0">Bestenliste</h2>
+    <span class="sp"></span>
+    <label class="sub" for="filter">Klasse</label><select id="filter"><option value="">alle</option></select>
+    <button class="btn" id="csv">⬇ CSV</button>
+    <button class="btn" id="leeren">Liste leeren</button>
+  </div>
+  <div style="margin-top:10px;overflow-x:auto"><table id="tab"></table></div>
+  <p class="sub">⚠ = Datei wurde verändert oder enthält unmögliche Werte. Solche Einträge zählen erst, wenn du sie mit „werten“ freigibst.
+    Die Prüfsumme erschwert das Schummeln, verhindert es aber nicht ganz.</p>
+
+  <h2>Auszeichnungen</h2>
+  <div id="preise"></div>
+</main>
+
+<div id="ehrung"><div id="ehInhalt"></div><div class="eh-nav">Klick, Leertaste oder → = weiter · ← = zurück · Esc = beenden</div></div>
+
+<script>
+(function () {
+  const W = window.WEIHNACHT;
+  const $ = (id) => document.getElementById(id);
+  const SPEICHER = 'aez-weihnacht-lehrer-v1';
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const zahl = (n) => Number(n || 0).toLocaleString('de-DE');
+
+  // eintraege: { key, daten, status, hinweise, dateien, freigabe }
+  let eintraege = [];
+  try { eintraege = JSON.parse(localStorage.getItem(SPEICHER)) || []; } catch (e) { eintraege = []; }
+  const sichern = () => { try { localStorage.setItem(SPEICHER, JSON.stringify(eintraege)); } catch (e) { /* egal */ } };
+
+  function aufnehmen(text, quelle) {
+    const r = W.pruefen(text);
+    if (!r.ok) return `${quelle}: ${r.fehler}`;
+    const d = r.daten;
+    const key = (d.name + '|' + d.klasse).toLowerCase().replace(/\s+/g, ' ').trim();
+    const alt = eintraege.find((e) => e.key === key);
+    if (alt) {
+      alt.dateien++;
+      const besser = d.gesamt > alt.daten.gesamt || (d.gesamt === alt.daten.gesamt && alt.status !== 'ok' && r.status === 'ok');
+      if (besser) Object.assign(alt, { daten: d, status: r.status, hinweise: r.hinweise, freigabe: false });
+      return null;
+    }
+    eintraege.push({ key, daten: d, status: r.status, hinweise: r.hinweise, dateien: 1, freigabe: false });
+    return null;
+  }
+  function verarbeiten(liste) {
+    let n = 0; const fehler = [];
+    let offen = liste.length;
+    if (!offen) return;
+    for (const f of liste) {
+      const rd = new FileReader();
+      rd.onload = () => { const e = aufnehmen(rd.result, f.name); e ? fehler.push(e) : n++; fertig(); };
+      rd.onerror = () => { fehler.push(`${f.name}: nicht lesbar`); fertig(); };
+      rd.readAsText(f);
+    }
+    function fertig() {
+      if (--offen) return;
+      sichern(); zeichnen();
+      $('meldung').innerHTML = `${n} Datei${n === 1 ? '' : 'en'} eingelesen.` + (fehler.length ? `<br><span class="warn">${fehler.map(esc).join('<br>')}</span>` : '');
+    }
+  }
+
+  // Drag & drop auf die ganze Seite
+  const drop = $('drop');
+  ['dragenter', 'dragover'].forEach((t) => addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('ueber'); }));
+  ['dragleave', 'drop'].forEach((t) => addEventListener(t, (e) => { e.preventDefault(); if (t === 'drop' || e.target === document.documentElement) drop.classList.remove('ueber'); }));
+  addEventListener('drop', (e) => { drop.classList.remove('ueber'); verarbeiten([...(e.dataTransfer.files || [])]); });
+  $('datei').onchange = (e) => { verarbeiten([...e.target.files]); e.target.value = ''; };
+  $('codeOk').onclick = () => {
+    const f = aufnehmen($('code').value, 'Code');
+    $('meldung').innerHTML = f ? `<span class="warn">${esc(f)}</span>` : 'Code übernommen.';
+    if (!f) { $('code').value = ''; sichern(); zeichnen(); }
+  };
+  $('leeren').onclick = () => { if (confirm('Alle eingelesenen Ergebnisse von dieser Seite entfernen? Die Dateien im Klassenordner bleiben erhalten.')) { eintraege = []; sichern(); zeichnen(); } };
+  $('filter').onchange = zeichnen;
+
+  const gewertet = (e) => e.status === 'ok' || e.freigabe;
+  function sichtbar() {
+    const k = $('filter').value;
+    return eintraege.filter((e) => !k || e.daten.klasse === k);
+  }
+  function rangliste() {
+    const l = sichtbar().filter(gewertet).sort((a, b) => b.daten.gesamt - a.daten.gesamt || a.daten.name.localeCompare(b.daten.name));
+    let rang = 0, last = null;
+    l.forEach((e, i) => { if (e.daten.gesamt !== last) { rang = i + 1; last = e.daten.gesamt; } e.rang = rang; });
+    return l;
+  }
+  const versuche = (d) => W.SPIELE.reduce((s, g) => s + ((d.spiele[g.id] && d.spiele[g.id].versuche) || 0), 0);
+  const best = (d, id) => (d.spiele[id] && d.spiele[id].best) || 0;
+  const namen = (l) => l.map((e) => e.daten.name);
+
+  function preise(l) {
+    const p = [];
+    const titel = ['', 'Goldene Mülltonne', 'Silberner Greifer', 'Bronzener Ballen'];
+    const icons = ['', '🏆', '🥈', '🥉'];
+    for (let r = 1; r <= 3; r++) {
+      const w = l.filter((e) => e.rang === r);
+      if (w.length) p.push({ art: 'platz', platz: r, icon: icons[r], titel: `${r}. Platz · ${titel[r]}`, namen: namen(w), wert: `${zahl(w[0].daten.gesamt)} Punkte` });
+    }
+    for (const g of W.SPIELE) {
+      const m = Math.max(0, ...l.map((e) => best(e.daten, g.id)));
+      if (m > 0) p.push({ art: 'spiel', icon: g.preis.icon, titel: g.preis.titel, namen: namen(l.filter((e) => best(e.daten, g.id) === m)), wert: `${zahl(m)} Punkte in „${g.name}“` });
+    }
+    const mv = Math.max(0, ...l.map((e) => versuche(e.daten)));
+    if (mv > 0) p.push({ art: 'fleiss', icon: '🧝', titel: 'Fleißigste Müllwerkerelfe', namen: namen(l.filter((e) => versuche(e.daten) === mv)), wert: `${mv} Runden gespielt` });
+    for (const [id, a] of Object.entries(W.ABZEICHEN)) {
+      const w = l.filter((e) => (e.daten.abzeichen || []).includes(id));
+      if (w.length) p.push({ art: 'abz', icon: a.icon, titel: a.titel, namen: namen(w), wert: a.text });
+    }
+    return p;
+  }
+
+  function zeichnen() {
+    // Klassenfilter
+    const klassen = [...new Set(eintraege.map((e) => e.daten.klasse).filter(Boolean))].sort();
+    const f = $('filter'), alt = f.value;
+    f.innerHTML = '<option value="">alle</option>' + klassen.map((k) => `<option${k === alt ? ' selected' : ''}>${esc(k)}</option>`).join('');
+    const l = rangliste();
+    const aus = sichtbar().filter((e) => !gewertet(e));
+    const tops = {};
+    for (const g of W.SPIELE) tops[g.id] = Math.max(0, ...l.map((e) => best(e.daten, g.id)));
+    const kopf = `<tr><th>#</th><th class="l">Name</th><th class="l">Klasse</th>${W.SPIELE.map((g) => `<th title="${esc(g.name)}">${g.icon} ${g.kurz}</th>`).join('')}<th>Gesamt</th><th class="l">Abzeichen</th><th>Runden</th><th></th></tr>`;
+    const zeile = (e, gw) => {
+      const d = e.daten, idx = eintraege.indexOf(e);
+      const status = e.status === 'ok' ? '' : `<span class="warn" title="${esc(e.hinweise.join(' · '))}">⚠</span> `;
+      const frei = e.status !== 'ok' ? ` <button class="btn" data-frei="${idx}" style="padding:3px 8px;font-size:12px">${e.freigabe ? 'nicht werten' : 'werten'}</button>` : '';
+      return `<tr class="${gw ? '' : 'aus'}"><td class="rang">${gw ? (e.rang <= 3 ? ['🥇', '🥈', '🥉'][e.rang - 1] : e.rang) : '–'}</td>
+        <td class="l">${status}${esc(d.name)}${e.dateien > 1 ? ` <span class="sub">(${e.dateien} Dateien)</span>` : ''}${frei}</td><td class="l">${esc(d.klasse)}</td>
+        ${W.SPIELE.map((g) => `<td class="${gw && tops[g.id] && best(d, g.id) === tops[g.id] ? 'top' : ''}">${zahl(best(d, g.id))}</td>`).join('')}
+        <td class="gesamt">${zahl(d.gesamt)}</td><td class="l" title="${esc((d.abzeichen || []).map((a) => W.ABZEICHEN[a] ? W.ABZEICHEN[a].titel : a).join(', '))}">${(d.abzeichen || []).map((a) => W.ABZEICHEN[a] ? W.ABZEICHEN[a].icon : '').join(' ')}</td>
+        <td>${versuche(d)}</td><td><button class="x" data-weg="${idx}" title="Eintrag entfernen">✕</button></td></tr>`;
+    };
+    $('tab').innerHTML = kopf + (l.length || aus.length ? l.map((e) => zeile(e, true)).join('') + aus.map((e) => zeile(e, false)).join('')
+      : `<tr><td colspan="${W.SPIELE.length + 7}" class="l leer">Noch keine Ergebnisse eingelesen.</td></tr>`);
+    for (const b of document.querySelectorAll('[data-weg]')) b.onclick = () => { eintraege.splice(+b.dataset.weg, 1); sichern(); zeichnen(); };
+    for (const b of document.querySelectorAll('[data-frei]')) b.onclick = () => { const e = eintraege[+b.dataset.frei]; e.freigabe = !e.freigabe; sichern(); zeichnen(); };
+    const p = preise(l);
+    $('preise').innerHTML = p.length ? p.map((x) => `<div class="preis"><div class="i">${x.icon}</div><div class="t">${esc(x.titel)}</div><div class="n">${x.namen.map(esc).join(', ')}</div><div class="w">${esc(x.wert)}</div></div>`).join('')
+      : '<div class="leer">Sobald Ergebnisse eingelesen sind, stehen hier die Auszeichnungen.</div>';
+  }
+
+  $('csv').onclick = () => {
+    const l = rangliste();
+    const z = [['Rang', 'Name', 'Klasse', ...W.SPIELE.map((g) => g.name), 'Gesamt', 'Abzeichen', 'Runden', 'Status']];
+    for (const e of [...l, ...sichtbar().filter((x) => !gewertet(x))]) {
+      const d = e.daten;
+      z.push([gewertet(e) ? e.rang : '', d.name, d.klasse, ...W.SPIELE.map((g) => best(d, g.id)), d.gesamt,
+        (d.abzeichen || []).map((a) => W.ABZEICHEN[a] ? W.ABZEICHEN[a].titel : a).join(', '), versuche(d), e.status === 'ok' ? 'ok' : e.hinweise.join(' / ')]);
+    }
+    const csv = '﻿' + z.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.download = 'Weihnachtsspiel_Bestenliste.csv'; document.body.appendChild(a); a.click(); a.remove();
+  };
+
+  // ------------------------------------------------------------ Siegerehrung
+  let folien = [], fi = 0;
+  function folienBauen() {
+    const l = rangliste();
+    const p = preise(l);
+    const f = [{ html: `<div class="eh-icon">🎄</div><div class="eh-titel">Weihnachtschaos im AEZ</div><div class="eh-kopf">Die Siegerehrung</div><div class="eh-wert">${l.length} Teilnehmende</div>` }];
+    for (const x of p.filter((x) => x.art !== 'platz')) {
+      f.push({ html: `<div class="eh-kopf">Auszeichnung</div><div class="eh-icon">${x.icon}</div><div class="eh-titel">${esc(x.titel)}</div><div class="eh-trommel">🥁 …</div>`, trommel: true });
+      f.push({ html: `<div class="eh-kopf">Auszeichnung</div><div class="eh-icon">${x.icon}</div><div class="eh-titel">${esc(x.titel)}</div><div class="eh-name">${x.namen.map(esc).join(', ')}</div><div class="eh-wert">${esc(x.wert)}</div>` });
+    }
+    const platz = (r) => p.find((x) => x.art === 'platz' && x.platz === r);
+    const pod = (bis) => `<div class="podest">${[2, 1, 3].map((r) => { const x = platz(r); return `<div class="p${r}">${r}.${x && r >= bis ? `<span>${x.namen.map(esc).join(', ')}</span><small>${esc(x.wert)}</small>` : ''}</div>`; }).join('')}</div>`;
+    for (const r of [3, 2, 1]) {
+      const x = platz(r); if (!x) continue;
+      f.push({ html: `<div class="eh-kopf">${x.icon} ${esc(x.titel)}</div><div class="eh-trommel">🥁 Trommelwirbel …</div>${pod(r + 1)}` });
+      f.push({ html: `<div class="eh-kopf">${x.icon} ${esc(x.titel)}</div><div class="eh-name">${x.namen.map(esc).join(', ')}</div><div class="eh-wert">${esc(x.wert)}</div>${pod(r)}` });
+    }
+    f.push({ html: `<div class="eh-icon">🎅</div><div class="eh-titel">Frohe Weihnachten!</div><div class="eh-kopf">… und denkt dran: Akkus gehören nicht in den Restmüll.</div>` });
+    return f;
+  }
+  function folie() { $('ehInhalt').innerHTML = folien[fi].html; }
+  $('bEhrung').onclick = () => {
+    folien = folienBauen(); fi = 0; folie();
+    $('ehrung').classList.add('an');
+    if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+  };
+  function schliessen() { $('ehrung').classList.remove('an'); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+  $('ehrung').onclick = () => { if (fi < folien.length - 1) { fi++; folie(); } else schliessen(); };
+  addEventListener('keydown', (e) => {
+    if (!$('ehrung').classList.contains('an')) return;
+    if (e.key === 'Escape') schliessen();
+    else if ([' ', 'ArrowRight', 'Enter', 'PageDown'].includes(e.key)) { e.preventDefault(); if (fi < folien.length - 1) { fi++; folie(); } }
+    else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); if (fi > 0) { fi--; folie(); } }
+  });
+
+  // ------------------------------------------------------------ Schnee
+  const cv = $('schnee'), g = cv.getContext('2d');
+  const flocken = Array.from({ length: 140 }, () => ({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 2.5, v: 0.02 + Math.random() * 0.04 }));
+  function schnee() {
+    cv.width = innerWidth; cv.height = innerHeight;
+    g.clearRect(0, 0, cv.width, cv.height); g.fillStyle = '#ffffffcc';
+    const t = performance.now() / 1000;
+    for (const f of flocken) {
+      f.y += f.v / 60; if (f.y > 1.02) { f.y = -0.02; f.x = Math.random(); }
+      g.beginPath(); g.arc((f.x + Math.sin(t + f.r * 3) * 0.01) * cv.width, f.y * cv.height, f.r, 0, 7); g.fill();
+    }
+    requestAnimationFrame(schnee);
+  }
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) schnee();
+
+  zeichnen();
+})();
+</script>
+</body>
+</html>

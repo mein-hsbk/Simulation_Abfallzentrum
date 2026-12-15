@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Weihnachtschaos im AEZ – Abfall- &amp; Energiezentrum Schwierbach</title>
+<link rel="icon" href="../../favicon-32x32.png">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b1a33;font-family:Arial,Helvetica,sans-serif;color:#fff;-webkit-tap-highlight-color:transparent;user-select:none}
+  #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  .btn{background:#0f3460;border:1px solid #2d4a7a;color:#fff;border-radius:8px;padding:9px 14px;font-size:15px;cursor:pointer;white-space:nowrap;font-family:inherit}
+  .btn:hover{filter:brightness(1.15)}
+  .btn.on,.btn.go{background:#00b894;border-color:#00b894;color:#0b1a2e;font-weight:bold}
+  .btn.rot{background:#c0392b;border-color:#e74c3c}
+  .btn.gross{font-size:19px;padding:12px 22px}
+  .ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:12px;z-index:5;background:#0b142688}
+  .ov.an{display:flex}
+  .card{background:#16213ef2;border:2px solid #c0392b;border-radius:16px;max-width:760px;width:100%;max-height:94vh;overflow:auto;padding:18px 22px;box-shadow:0 10px 40px #0009;position:relative}
+  .card h1{margin:0 0 4px;font-size:28px;color:#ffeaa7}
+  .card h2{margin:0 0 4px;font-size:23px;color:#ffeaa7}
+  .card p{line-height:1.45;color:#dfe6e9;margin:8px 0}
+  .sub{color:#b2bec3;font-size:14px}
+  label{display:block;margin:12px 0 4px;color:#b2bec3;font-size:14px}
+  input[type=text]{width:100%;box-sizing:border-box;font-size:18px;padding:9px;border-radius:8px;border:1px solid #2d4a7a;background:#0f3460;color:#fff}
+  .reihe{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+  .sp{flex:1}
+  .karten{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:12px}
+  .k{background:#0f3460;border:1px solid #2d4a7a;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px;cursor:pointer;transition:transform .1s}
+  .k:hover{transform:translateY(-2px);border-color:#ffd54a}
+  .k .i{font-size:34px}
+  .k b{font-size:15px}
+  .k .w{font-size:13px;color:#b2bec3}
+  .k .best{font-size:22px;color:#ffd54a;font-weight:bold}
+  .gesamt{font-size:20px;margin-top:14px}.gesamt b{color:#ffd54a;font-size:28px}
+  .abz{font-size:24px;letter-spacing:4px}
+  .kbd{display:inline-block;border:1px solid #b2bec3;border-radius:4px;padding:0 6px;font-family:monospace;font-size:13px}
+  ul.st{margin:8px 0;padding-left:20px;color:#dfe6e9;line-height:1.5}
+  #hudTop{position:fixed;left:0;right:0;top:0;display:none;align-items:center;gap:14px;padding:calc(env(safe-area-inset-top) + 8px) 14px 8px;background:linear-gradient(#0b1a33ee,#0b1a3300);z-index:2;pointer-events:none}
+  #hudTop.an{display:flex}
+  #hudTop .t{font-size:16px;font-weight:bold;color:#ffeaa7}
+  #hudZeit{font-size:28px;font-weight:bold;font-family:monospace;min-width:70px;text-align:center}
+  #hudZeit.knapp{color:#ff7675}
+  #hudPunkte{font-size:28px;font-weight:bold;color:#ffd54a;font-family:monospace;min-width:90px;text-align:right}
+  #hudStatus{font-size:15px;color:#55efc4}
+  #hudAb{pointer-events:auto}
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:2}
+  #hud *{pointer-events:auto}
+  #pops{position:fixed;inset:0;pointer-events:none;z-index:3;overflow:hidden}
+  .pop{position:absolute;transform:translate(-50%,-50%);font-weight:bold;font-size:22px;text-shadow:0 2px 4px #000c;white-space:nowrap}
+  #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#c0392bf0;border:2px solid #ffd54a;border-radius:12px;padding:10px 18px;font-size:18px;z-index:4;display:none;max-width:90vw;text-align:center}
+  #count{position:fixed;inset:0;display:none;align-items:center;justify-content:center;font-size:140px;font-weight:bold;color:#ffd54a;text-shadow:0 6px 20px #000;z-index:4;pointer-events:none}
+  .pg{position:fixed;right:14px;top:70px;display:flex;gap:12px;align-items:stretch}
+  .pgBar{position:relative;width:46px;height:340px;background:#dfe6e9;border-radius:8px;overflow:visible;border:2px solid #2d3436}
+  .pgBand{position:absolute;left:0;right:0;bottom:35.3%;height:23.5%;background:#55efc4aa}
+  .pgRot{position:absolute;left:0;right:0;bottom:82.4%;height:3px;background:#d63031}
+  .pgLvl{position:absolute;right:-6px;width:58px;height:3px;background:#0984e3;transform:translateY(50%);}
+  .pgLvl::after{content:'';position:absolute;left:0;right:0;top:-3px;height:9px;background:#0984e3;border-radius:3px;z-index:-1}
+  .pgCtl{background:#16213ef0;border:1px solid #2d4a7a;border-radius:10px;padding:10px 12px;width:270px;display:flex;flex-direction:column;gap:10px;font-size:14px;align-self:flex-start}
+  .pgRow{display:flex;align-items:center;gap:8px}
+  .pgRow input[type=range]{flex:1;height:30px}
+  .pgRow .btn{min-width:44px}
+  .klein{font-size:12px;color:#b2bec3}
+  #schnee{position:fixed;right:12px;bottom:10px;z-index:6;display:flex;gap:8px}
+  @media (max-width:640px){.pg{top:auto;bottom:10px;right:8px;left:8px}.pgBar{height:160px}.card h1{font-size:22px}}
+</style>
+<script src="ergebnis.js"></script>
+<script type="importmap">
+{"imports":{"three":"../vendor/three.module.min.js"}}
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"></div>
+<div id="pops"></div>
+<div id="hudTop"><span class="t" id="hudTitel"></span><span id="hudStatus"></span><span class="sp"></span><span id="hudZeit">0</span><span id="hudPunkte">0</span><button class="btn" id="hudAb" title="Runde abbrechen (Esc)">✕</button></div>
+<div id="toast"></div>
+<div id="count"></div>
+
+<!-- Anmeldung -->
+<div class="ov" id="ovStart"><div class="card">
+  <h1>🎄 Weihnachtschaos im AEZ</h1>
+  <p id="startText">Nach dem Fest geht im Abfall- &amp; Energiezentrum alles drunter und drüber. Hilf der Belegschaft in vier kleinen Spielen – und hol dir einen Platz auf der Bestenliste der Klasse!</p>
+  <label for="inName">Dein Name (so erscheint er auf der Bestenliste)</label>
+  <input type="text" id="inName" maxlength="40" autocomplete="off" placeholder="Vorname N.">
+  <label for="inKlasse">Klasse</label>
+  <input type="text" id="inKlasse" maxlength="20" autocomplete="off" placeholder="z. B. UT 24">
+  <div class="reihe"><a class="btn" href="../" style="text-decoration:none">← 3D-Anlage</a><span class="sp"></span><button class="btn go gross" id="startOk">Los geht's ›</button></div>
+</div></div>
+
+<!-- Übersicht -->
+<div class="ov" id="ovHub"><div class="card">
+  <h1>🎄 Weihnachtschaos im AEZ</h1>
+  <div class="sub" id="hubWer"></div>
+  <p>Jedes Spiel darfst du so oft spielen, wie du willst. Für die Bestenliste zählt dein <b>bester</b> Versuch pro Spiel.</p>
+  <div class="karten" id="hubKarten"></div>
+  <div class="gesamt">Gesamt: <b id="hubGesamt">0</b> Punkte <span class="abz" id="hubAbz"></span></div>
+  <p class="sub" style="margin-top:12px">Zum Schluss: <b>Ergebnis speichern</b> und die Datei im Klassenordner ablegen. Du kannst auch später noch einmal speichern – es zählt die Datei mit den meisten Punkten.</p>
+  <div class="reihe">
+    <button class="btn go gross" id="hubSave">⬇ Ergebnis speichern</button>
+    <button class="btn" id="hubCode" title="Falls das Herunterladen nicht klappt">Code kopieren</button>
+    <span class="sp"></span>
+    <button class="btn" id="hubName">Name ändern</button>
+    <a class="btn" href="../" style="text-decoration:none">← 3D-Anlage</a>
+  </div>
+  <div id="hubCodeBox" style="display:none;margin-top:10px"><label>Ergebnis-Code (an die Lehrkraft schicken):</label><textarea id="hubCodeTxt" readonly style="width:100%;height:80px;font-size:11px;background:#0f3460;color:#fff;border:1px solid #2d4a7a;border-radius:6px"></textarea></div>
+</div></div>
+
+<!-- Spielanleitung -->
+<div class="ov" id="ovIntro"><div class="card">
+  <h2 id="inTitel"></h2>
+  <div id="inText"></div>
+  <div class="reihe"><button class="btn" id="inZurueck">‹ Übersicht</button><span class="sp"></span><button class="btn go gross" id="inGo">Start ›</button></div>
+</div></div>
+
+<!-- Rundenende -->
+<div class="ov" id="ovEnde"><div class="card" style="text-align:center">
+  <h2 id="enTitel"></h2>
+  <div style="font-size:64px;font-weight:bold;color:#ffd54a" id="enPunkte"></div>
+  <div id="enRekord" style="font-size:20px;color:#55efc4;min-height:24px"></div>
+  <ul class="st" id="enStats" style="text-align:left;display:inline-block"></ul>
+  <div id="enAbz" style="font-size:18px;color:#ffeaa7"></div>
+  <div class="reihe" style="justify-content:center"><button class="btn" id="enHub">Zur Übersicht</button><button class="btn go gross" id="enNochmal">Nochmal ↻</button></div>
+</div></div>
+
+<div id="schnee"><button class="btn" id="bTon" title="Ton an/aus">🔇</button></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { kulisse, sortierSpiel, bunkerSpiel, moewenSpiel, ballenSpiel } from './minispiele.js';
+
+const W = window.WEIHNACHT;
+const $ = (id) => document.getElementById(id);
+const SPEICHER = 'aez-weihnacht-v1';
+
+// ---------------------------------------------------------------- Spielstand
+let profil = (() => { try { return JSON.parse(localStorage.getItem(SPEICHER)) || null; } catch (e) { return null; } })();
+const speichern = () => { try { localStorage.setItem(SPEICHER, JSON.stringify(profil)); } catch (e) { /* privat */ } };
+
+// ---------------------------------------------------------------- Spiele
+const SPIELE = {
+  sortier: {
+    fabrik: sortierSpiel, dauer: 75,
+    text: `<p>Nach der Bescherung landet im Wertstoff alles Mögliche – sogar Geschenke, die noch gar nicht ausgepackt sind!
+      Am Sortierband 2 muss heute die Störstofflese ran. Fisch mit dem <b>Sortiergreifer</b> alles heraus, was nicht in den Shredder darf.</p>
+      <ul class="st"><li>🎁 Geschenk retten +10 · ✨ Goldgeschenk +25 · 🔋 Akku +5</li>
+      <li>Ein verpasster Akku landet im Shredder – Brandgefahr: −10</li>
+      <li>⚫ Kohle ist für unartige Müllwerker: nicht greifen, −15</li>
+      <li>Serien ohne Fehler geben ×2 und ×3. Und irgendwo liegt Kalles vermisster Messingschlüssel …</li></ul>
+      <p class="sub">Steuerung: Maus bzw. Finger nach links/rechts, oder <span class="kbd">←</span> <span class="kbd">→</span> / <span class="kbd">A</span> <span class="kbd">D</span>. Dauer 75 s.</p>`,
+  },
+  bunker: {
+    fabrik: bunkerSpiel, dauer: 90,
+    text: `<p>Zwischen den Jahren kommt alles auf einmal: Geschenkpapier, Kartons, Weihnachtsbäume. Halte den Füllstand im
+      <b>Müllbunker</b> im <b style="color:#55efc4">grünen Bereich (35–59 %)</b>, indem du die Verbrennungslinien passend beschickst.</p>
+      <ul class="st"><li>Im grünen Bereich gibt es Punkte, je näher an der Mitte, desto mehr.</li>
+      <li>Ab 82 % ist der Bunker voll und die LKW stauen sich bis zur Waage: dicke Minuspunkte.</li>
+      <li>Unter 9 % fehlt Brennstoff, das Feuer geht aus und der Stützbrenner muss mit Heizöl ran: auch Minuspunkte.</li>
+      <li>Linie 2 braucht 1,5 s zum Anfahren und kostet Personal und Verschleiß (−1 pro Sekunde). Achte auf die Durchsagen – sie kommen kurz vor der Welle!</li></ul>
+      <p class="sub">Steuerung: Linie 1 mit Schieberegler, <span class="kbd">+</span>/<span class="kbd">−</span> oder <span class="kbd">↑</span> <span class="kbd">↓</span>; Linie 2 mit dem Knopf oder der <span class="kbd">Leertaste</span>. Dauer 90 s.</p>`,
+  },
+  moewen: {
+    fabrik: moewenSpiel, dauer: 60,
+    text: `<p>Auf dem Plateau der Deponie steht die Kaffeetafel für die Deponie-Crew – mit Lebkuchen. Die Möwen über der Deponie
+      haben das natürlich sofort gesehen, und sie tragen sogar Weihnachtsmützen. Verscheuch sie mit <b>Schneebällen</b>!</p>
+      <ul class="st"><li>Möwe getroffen +10, früh erwischt +5 extra, goldene Möwe +30</li>
+      <li>Geklauter Lebkuchen −15 · jeder gerettete Lebkuchen am Ende +25</li>
+      <li>Trefferquote zählt: Am Ende gibt es bis zu 200 Bonuspunkte für genaue Würfe.</li>
+      <li>Der Schlitten am Himmel ist <i>keine</i> Möwe: −30</li></ul>
+      <p class="sub">Steuerung: auf die Möwe klicken bzw. tippen. Dauer 60 s.</p>`,
+  },
+  ballen: {
+    fabrik: ballenSpiel, dauer: 90,
+    text: `<p>Die Ballenpresse der Sortieranlage läuft heiß: Papier, Leichtverpackungen, Folie. Stapel die Ballen auf dem Lagerplatz –
+      die Wette in der Kantine lautet, dass niemand den Turm höher als die <b>Anlieferhalle (14 m)</b> bekommt.</p>
+      <ul class="st"><li>Klicke, wenn der Ballen über dem Turm steht. Was übersteht, fällt ab.</li>
+      <li>Jeder Ballen +10, genau getroffen +25 und mehr bei Serien</li>
+      <li>Höher als die Anlieferhalle: +100</li>
+      <li>Ganz daneben – dann ist der Turm fertig.</li></ul>
+      <p class="sub">Steuerung: Klick, Tippen, <span class="kbd">Leertaste</span> oder <span class="kbd">Enter</span>. Dauer höchstens 90 s.</p>`,
+  },
+};
+
+// ---------------------------------------------------------------- Renderer
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const hub = kulisse();
+let aktiv = null, phase = 'hub', spielId = null, rest = 0, zeit = 0, countT = 0, rundeAbz = [];
+function groesse() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  for (const cam of [hub.camera, aktiv && aktiv.camera]) if (cam) { cam.aspect = w / h; cam.updateProjectionMatrix(); }
+}
+addEventListener('resize', groesse);
+
+// ---------------------------------------------------------------- Ton (WebAudio, standardmäßig aus)
+let ton = localStorage.getItem(SPEICHER + '-ton') === '1', ac = null;
+const setTonBtn = () => { $('bTon').textContent = ton ? '🔊' : '🔇'; };
+setTonBtn();
+$('bTon').onclick = () => { ton = !ton; localStorage.setItem(SPEICHER + '-ton', ton ? '1' : '0'); setTonBtn(); sfx('click'); };
+function piep(f, d, typ = 'square', v = 0.06, f2) {
+  if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+  o.type = typ; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d);
+}
+function sfx(n) {
+  if (!ton) return;
+  try {
+    if (n === 'good') piep(880, 0.08, 'triangle', 0.08, 1320);
+    else if (n === 'gold') { piep(988, 0.1, 'triangle', 0.08); setTimeout(() => piep(1319, 0.15, 'triangle', 0.08), 90); }
+    else if (n === 'bad') piep(220, 0.25, 'sawtooth', 0.05, 110);
+    else if (n === 'throw') piep(500, 0.06, 'sine', 0.05, 300);
+    else if (n === 'alarm') { piep(660, 0.12, 'square', 0.04); setTimeout(() => piep(660, 0.12, 'square', 0.04), 180); }
+    else if (n === 'bell') [1319, 1568, 2093].forEach((f, i) => setTimeout(() => piep(f, 0.3, 'sine', 0.06), i * 120));
+    else if (n === 'count') piep(440, 0.12, 'sine', 0.07);
+    else if (n === 'go') piep(880, 0.25, 'sine', 0.08);
+    else if (n === 'click') piep(1200, 0.03, 'square', 0.03);
+  } catch (e) { /* ohne Ton */ }
+}
+
+// ---------------------------------------------------------------- Kontext für die Spiele
+const ptr = { x: 0, y: 0 };
+const keys = new Set();
+const pops = [];
+const ctx = {
+  ptr, keys, sfx, hud: $('hud'),
+  pop(text, pos, farbe = '#fff') {
+    const el = document.createElement('div'); el.className = 'pop'; el.textContent = text; el.style.color = farbe;
+    $('pops').appendChild(el); pops.push({ el, pos: pos.clone(), t: 0 });
+  },
+  toast(text) {
+    const el = $('toast'); el.textContent = text; el.style.display = 'block';
+    clearTimeout(el._t); el._t = setTimeout(() => { el.style.display = 'none'; }, 3200);
+  },
+  badge(id) {
+    if (!profil.abzeichen.includes(id)) { profil.abzeichen.push(id); rundeAbz.push(id); speichern(); }
+  },
+};
+canvas.addEventListener('pointermove', (e) => { ptr.x = e.clientX / innerWidth * 2 - 1; ptr.y = -(e.clientY / innerHeight) * 2 + 1; });
+canvas.addEventListener('pointerdown', (e) => {
+  ptr.x = e.clientX / innerWidth * 2 - 1; ptr.y = -(e.clientY / innerHeight) * 2 + 1;
+  if (phase === 'play' && aktiv.onDown) aktiv.onDown();
+});
+addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' && e.target.type === 'text') return;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (phase === 'play') {
+    if (k === 'Escape') { abbrechen(); return; }
+    if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
+    if (!e.repeat && aktiv.onKey) aktiv.onKey(k);
+  }
+  keys.add(k);
+});
+addEventListener('keyup', (e) => { keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key); });
+addEventListener('blur', () => keys.clear());
+
+// ---------------------------------------------------------------- Oberfläche
+function zeige(id) { for (const o of document.querySelectorAll('.ov')) o.classList.toggle('an', o.id === id); }
+function hubZeigen() {
+  phase = 'hub';
+  if (aktiv) { aktiv.abbruch?.(); aktiv = null; }
+  $('hudTop').classList.remove('an'); $('hud').innerHTML = '';
+  $('hubWer').textContent = `${profil.name}${profil.klasse ? ' · ' + profil.klasse : ''}`;
+  $('hubKarten').innerHTML = W.SPIELE.map((g) => {
+    const s = profil.spiele[g.id] || {};
+    return `<div class="k" data-id="${g.id}"><span class="i">${g.icon}</span><b>${g.name}</b>
+      <span class="best">${s.best || 0}</span><span class="w">${s.versuche ? s.versuche + (s.versuche === 1 ? ' Versuch' : ' Versuche') : 'noch nicht gespielt'}</span>
+      <button class="btn go">Spielen ›</button></div>`;
+  }).join('');
+  for (const k of document.querySelectorAll('#hubKarten .k')) k.onclick = () => introZeigen(k.dataset.id);
+  $('hubGesamt').textContent = W.gesamt(profil);
+  $('hubAbz').textContent = profil.abzeichen.map((a) => W.ABZEICHEN[a]?.icon || '').join('');
+  $('hubAbz').title = profil.abzeichen.map((a) => W.ABZEICHEN[a]?.titel).join(', ');
+  $('hubCodeBox').style.display = 'none';
+  zeige('ovHub');
+}
+function introZeigen(id) {
+  spielId = id;
+  const g = W.SPIELE.find((x) => x.id === id);
+  $('inTitel').textContent = `${g.icon} ${g.name}`;
+  $('inText').innerHTML = SPIELE[id].text;
+  zeige('ovIntro');
+}
+function starten() {
+  if (aktiv) { aktiv.abbruch?.(); }
+  $('hud').innerHTML = '';
+  for (const p of pops) p.el.remove(); pops.length = 0;
+  rundeAbz = [];
+  aktiv = SPIELE[spielId].fabrik(ctx);
+  groesse();
+  rest = SPIELE[spielId].dauer; zeit = 0; countT = 3;
+  const g = W.SPIELE.find((x) => x.id === spielId);
+  $('hudTitel').textContent = `${g.icon} ${g.name}`;
+  $('hudTop').classList.add('an');
+  zeige(null);
+  phase = 'count'; sfx('count');
+}
+function beenden() {
+  phase = 'ende';
+  const stats = aktiv.ende ? aktiv.ende() : [];
+  const punkte = Math.max(0, Math.round(aktiv.score));
+  const s = profil.spiele[spielId] || (profil.spiele[spielId] = { best: 0, versuche: 0, verlauf: [] });
+  const rekord = punkte > s.best;
+  s.versuche++; s.verlauf.push(punkte); if (s.verlauf.length > 30) s.verlauf.shift();
+  if (rekord) s.best = punkte;
+  speichern();
+  const g = W.SPIELE.find((x) => x.id === spielId);
+  $('enTitel').textContent = `${g.icon} ${g.name}`;
+  $('enPunkte').textContent = punkte;
+  $('enRekord').textContent = rekord ? '🎉 Neuer Bestwert!' : `Bestwert: ${s.best}`;
+  $('enStats').innerHTML = stats.map((x) => `<li>${x}</li>`).join('');
+  $('enAbz').innerHTML = rundeAbz.map((a) => `${W.ABZEICHEN[a].icon} Abzeichen: <b>${W.ABZEICHEN[a].titel}</b>`).join('<br>');
+  $('hudTop').classList.remove('an');
+  sfx(rekord ? 'bell' : 'go');
+  zeige('ovEnde');
+}
+function abbrechen() {
+  if (aktiv) aktiv.abbruch?.();
+  aktiv = null; hubZeigen();
+}
+$('hudAb').onclick = abbrechen;
+$('inZurueck').onclick = hubZeigen;
+$('inGo').onclick = starten;
+$('enNochmal').onclick = starten;
+$('enHub').onclick = hubZeigen;
+
+function anmelden() {
+  const name = $('inName').value.trim(), klasse = $('inKlasse').value.trim();
+  if (name.length < 2) { $('inName').focus(); $('inName').style.borderColor = '#e74c3c'; return; }
+  if (!profil) profil = { name, klasse, spiele: {}, abzeichen: [] };
+  else { profil.name = name; profil.klasse = klasse; }
+  speichern(); hubZeigen();
+}
+$('startOk').onclick = anmelden;
+$('inKlasse').addEventListener('keydown', (e) => { if (e.key === 'Enter') anmelden(); });
+$('inName').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('inKlasse').focus(); });
+$('hubName').onclick = () => { $('inName').value = profil.name; $('inKlasse').value = profil.klasse; zeige('ovStart'); };
+
+function dateiname() {
+  const s = (x) => String(x || '').normalize('NFKD').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_');
+  return `Weihnachtsspiel_${s(profil.klasse) ? s(profil.klasse) + '_' : ''}${s(profil.name) || 'Name'}.json`;
+}
+$('hubSave').onclick = () => {
+  const datei = W.erzeugen(profil);
+  const blob = new Blob([JSON.stringify(datei, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = dateiname();
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  ctx.toast(`Gespeichert als ${a.download} – jetzt in den Klassenordner legen!`);
+};
+$('hubCode').onclick = async () => {
+  const code = W.codeAus(W.erzeugen(profil));
+  $('hubCodeBox').style.display = 'block'; $('hubCodeTxt').value = code; $('hubCodeTxt').select();
+  try { await navigator.clipboard.writeText(code); ctx.toast('Code kopiert.'); } catch (e) { try { document.execCommand('copy'); ctx.toast('Code kopiert.'); } catch (e2) { /* markiert */ } }
+};
+
+// ---------------------------------------------------------------- Hauptschleife
+const clock = new THREE.Clock();
+const v3 = new THREE.Vector3();
+function schleife() {
+  const dt = Math.min(0.05, clock.getDelta());
+  if (phase === 'count') {
+    countT -= dt;
+    const n = Math.ceil(countT);
+    const el = $('count');
+    if (countT > 0) { el.style.display = 'flex'; if (el.textContent !== String(n)) { el.textContent = n; if (n < 3) sfx('count'); } }
+    else { el.style.display = 'none'; el.textContent = ''; phase = 'play'; sfx('go'); }
+    aktiv.update(0, 0);
+  } else if (phase === 'play') {
+    zeit += dt; rest -= dt;
+    aktiv.update(dt, zeit);
+    if (rest <= 0 || aktiv.over) beenden();
+  } else if (aktiv && phase === 'ende') {
+    aktiv.update(0, zeit);
+  } else hub.update(dt);
+  if (aktiv && phase !== 'hub') {
+    $('hudZeit').textContent = Math.max(0, Math.ceil(rest));
+    $('hudZeit').classList.toggle('knapp', rest < 10);
+    $('hudPunkte').textContent = Math.round(aktiv.score);
+    $('hudStatus').textContent = aktiv.status ? aktiv.status() : '';
+  }
+  const cam = aktiv && phase !== 'hub' ? aktiv.camera : hub.camera;
+  for (let i = pops.length - 1; i >= 0; i--) {
+    const p = pops[i]; p.t += dt;
+    v3.copy(p.pos).project(cam);
+    p.el.style.left = ((v3.x + 1) / 2 * innerWidth) + 'px';
+    p.el.style.top = ((1 - v3.y) / 2 * innerHeight - p.t * 60) + 'px';
+    p.el.style.opacity = String(Math.max(0, 1 - p.t / 1.1));
+    if (p.t > 1.1) { p.el.remove(); pops.splice(i, 1); }
+  }
+  renderer.render(aktiv && phase !== 'hub' ? aktiv.scene : hub.scene, cam);
+  requestAnimationFrame(schleife);
+}
+groesse();
+if (profil && profil.name) { profil.spiele = profil.spiele || {}; profil.abzeichen = profil.abzeichen || []; hubZeigen(); }
+else zeige('ovStart');
+schleife();
+</script>
+</body>
+</html>
