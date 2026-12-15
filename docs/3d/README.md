@@ -79,3 +79,34 @@ eingeschaltetem Gaswarngerät.
 - Ohne Begehung (**Erkundungsmodus**): ein Befundversuch, kein Bericht, keine Ursache. Scheitern (Befund nicht schlüssig,
   Anmeldung ohne geprüftes Gerät oder „Beenden“) zeigt nur: „Machen Sie sich zunächst mit der Anlage vertraut. Führen Sie
   dazu die Begehung durch.“
+
+## Weihnachtsspiel „Weihnachtschaos im AEZ“ (`weihnachten/`)
+
+Abgeschlossener Spielmodus für eine Unterrichtsstunde (ca. 45 Minuten), thematisch angepasste Fassung des Weihnachtsspiels
+aus Klaeranlage_PLS. Erreichbar über den roten Knopf „🎄“ in der 3D-Ansicht oder direkt unter `…/3d/weihnachten/`.
+Keine Wirkung auf Simulation, Stationenlernen, Missionen oder Berichte. Läuft ohne Build und ohne Internet (three.js aus `../vendor/`).
+
+| Spiel | Dauer | Inhalt |
+|-------|-------|--------|
+| 🎁 Geschenke am Sortierband | 75 s | Störstofflese mit dem Sortiergreifer: Geschenke und Akkus herausholen (verpasster Akku = Brandgefahr im Shredder), Kohle meiden, Kombo ×2/×3, Kalles Messingschlüssel SW 17 als Bonus |
+| 🗑️ Geschenkpapier-Lawine im Müllbunker | 90 s | Bunkerfüllstand mit Durchsatz Linie 1 und Zuschaltung Linie 2 im Sollbereich 35–59 % halten; angekündigte Anlieferwellen, Bunker voll ab 82 %, unter 9 % geht das Feuer aus |
+| 🐦 Möwenalarm auf der Deponie | 60 s | Möwen mit Schneebällen von den Lebkuchen auf dem Deponieplateau fernhalten, Bonus für Trefferquote und gerettete Lebkuchen |
+| 🧱 Ballenturm an der Sortieranlage | max. 90 s | Stapelspiel mit Wertstoffballen, Bonus für genaue Treffer und für mehr als 14 m (Anlieferhalle) |
+
+Bestwert je Spiel zählt, die Summe ergibt die Gesamtpunktzahl. Spielstand im Browser (`localStorage`, eigener Schlüssel,
+unabhängig vom Kläranlagen-Spiel).
+
+**Bestenliste ohne Server:** „⬇ Ergebnis speichern“ lädt `Weihnachtsspiel_<Klasse>_<Name>.json` mit Prüfsumme herunter
+(Ausweg: „Code kopieren“); die Dateien kommen in den Klassenordner. Die Lehrerseite `weihnachten/auswertung.html` liest
+sie per Drag-and-drop oder Dateiauswahl ein (auch per Doppelklick von der Festplatte), zeigt Bestenliste mit Klassenfilter
+und Auszeichnungen (Goldene Mülltonne, Silberner Greifer, Bronzener Ballen, je Spiel ein Preis, Fleißigste Müllwerkerelfe,
+fünf Abzeichen) und startet eine Siegerehrung im Vollbild; CSV-Export. Dateien des Kläranlagen-Spiels werden hier nicht
+angenommen (eigenes Dateiformat). Veränderte Dateien oder unmögliche Punktzahlen werden mit ⚠ markiert und erst nach
+Freigabe gewertet; das erschwert Schummeln, verhindert es aber nicht.
+
+| Datei | Inhalt |
+|-------|--------|
+| `weihnachten/index.html` | Spielseite: Anmeldung, Übersicht, Rahmen (Countdown, Punkte, Rundenende), Ton (standardmäßig aus) |
+| `weihnachten/minispiele.js` | Die vier Minispiele und die Kulisse der Übersicht |
+| `weihnachten/ergebnis.js` | Spiele, Abzeichen, Ergebnisdatei mit Prüfsumme, Prüfung (klassisches Skript, auch für die Lehrerseite) |
+| `weihnachten/auswertung.html` | Lehrerseite: Einlesen, Bestenliste, Auszeichnungen, Siegerehrung, CSV |
